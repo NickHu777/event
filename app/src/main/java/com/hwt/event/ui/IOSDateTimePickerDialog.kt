@@ -155,44 +155,17 @@ internal fun IOSDateTimePickerDialog(
                     }
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    BoardChevronButton(
-                        label = "‹",
-                        contentDescription = "上个月",
-                        enabled = true,
-                        onClick = { visibleMonth = visibleMonth.minusMonths(1) },
-                        size = 36.dp
-                    )
-                    Text(
-                        text = visibleMonth.format(PickerMonthFormatter),
-                        modifier = Modifier.weight(1f),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    TextButton(
-                        onClick = {
-                            selectedDate = today
-                            visibleMonth = currentMonth
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 36.dp)
-                    ) {
-                        Text("今天", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                PickerMonthHeader(
+                    visibleMonth = visibleMonth,
+                    currentMonth = currentMonth,
+                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                    onPrevious = { visibleMonth = visibleMonth.minusMonths(1) },
+                    onNext = { visibleMonth = visibleMonth.plusMonths(1) },
+                    onToday = {
+                        selectedDate = today
+                        visibleMonth = currentMonth
                     }
-                    BoardChevronButton(
-                        label = "›",
-                        contentDescription = "下个月",
-                        enabled = visibleMonth < currentMonth,
-                        onClick = { visibleMonth = visibleMonth.plusMonths(1) },
-                        size = 36.dp
-                    )
-                }
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -292,6 +265,152 @@ internal fun IOSDateTimePickerDialog(
                 }
             }
         }
+    }
+}
+
+/** Date-only picker used for filtering records, styled to match [IOSDateTimePickerDialog]. */
+@Composable
+internal fun BoardDatePickerDialog(
+    title: String,
+    subtitle: String,
+    initialDate: LocalDate,
+    onDismissRequest: () -> Unit,
+    onConfirm: (LocalDate) -> Unit
+) {
+    val today = LocalDate.now()
+    val currentMonth = today.withDayOfMonth(1)
+    var selectedDate by remember(initialDate) { mutableStateOf(initialDate) }
+    var visibleMonth by remember(initialDate) { mutableStateOf(initialDate.withDayOfMonth(1)) }
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+                .widthIn(max = 400.dp),
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 12.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp, vertical = 18.dp)
+            ) {
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    subtitle,
+                    modifier = Modifier.padding(top = 3.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                PickerMonthHeader(
+                    visibleMonth = visibleMonth,
+                    currentMonth = currentMonth,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                    onPrevious = { visibleMonth = visibleMonth.minusMonths(1) },
+                    onNext = { visibleMonth = visibleMonth.plusMonths(1) },
+                    onToday = {
+                        selectedDate = today
+                        visibleMonth = currentMonth
+                    }
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    PickerWeekdays.forEach { weekday ->
+                        Text(
+                            weekday,
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                AnimatedContent(
+                    targetState = visibleMonth,
+                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) },
+                    label = "filter-month-transition"
+                ) { month ->
+                    PickerCalendarGrid(
+                        month = month,
+                        selectedDate = selectedDate,
+                        today = today,
+                        onSelectDate = { selectedDate = it }
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BoardSecondaryButton(
+                        text = "取消",
+                        onClick = onDismissRequest,
+                        modifier = Modifier.weight(1f),
+                        height = 48.dp
+                    )
+                    BoardPrimaryButton(
+                        text = "查看当天",
+                        onClick = { onConfirm(selectedDate) },
+                        modifier = Modifier.weight(1f),
+                        height = 48.dp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerMonthHeader(
+    visibleMonth: LocalDate,
+    currentMonth: LocalDate,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onToday: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BoardChevronButton(
+            label = "‹",
+            contentDescription = "上个月",
+            enabled = true,
+            onClick = onPrevious,
+            size = 36.dp
+        )
+        Text(
+            text = visibleMonth.format(PickerMonthFormatter),
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        TextButton(
+            onClick = onToday,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.heightIn(min = 40.dp)
+        ) {
+            Text("今天", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+        }
+        BoardChevronButton(
+            label = "›",
+            contentDescription = "下个月",
+            enabled = visibleMonth < currentMonth,
+            onClick = onNext,
+            size = 36.dp
+        )
     }
 }
 

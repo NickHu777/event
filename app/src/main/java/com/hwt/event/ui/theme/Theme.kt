@@ -43,6 +43,18 @@ enum class EventPalette(val label: String, val preferenceValue: String, val prev
     }
 }
 
+/** Light/dark appearance preference; the default follows the system setting. */
+enum class EventThemeMode(val label: String, val preferenceValue: String) {
+    SYSTEM("跟随系统", "system"),
+    LIGHT("浅色", "light"),
+    DARK("深色", "dark");
+
+    companion object {
+        fun fromPreference(value: String?): EventThemeMode =
+            entries.firstOrNull { it.preferenceValue == value } ?: SYSTEM
+    }
+}
+
 /** Picks black or white text for a solid accent fill. */
 internal fun Color.contrastInk(): Color = if (luminance() > 0.42f) BoardUi.Ink else Color.White
 

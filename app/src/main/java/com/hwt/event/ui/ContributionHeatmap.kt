@@ -144,6 +144,7 @@ private fun YearHeatmap(
         }
     }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA) }
+    val today = remember { LocalDate.now() }
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -204,7 +205,8 @@ private fun YearHeatmap(
                                     palette = palette,
                                     onClick = { onDayClick(date) },
                                     modifier = Modifier.size(CellSize),
-                                    smallCell = true
+                                    smallCell = true,
+                                    enabled = !date.isAfter(today)
                                 )
                             } else {
                                 Spacer(Modifier.size(CellSize))
@@ -230,6 +232,7 @@ private fun MonthHeatmap(
     val leadingDays = monthStart.dayOfWeek.value - 1
     val weekCount = (leadingDays + dayCount + 6) / 7
     val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA) }
+    val today = remember { LocalDate.now() }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -260,7 +263,8 @@ private fun MonthHeatmap(
                             palette = palette,
                             onClick = { onDayClick(date) },
                             modifier = Modifier.weight(1f).aspectRatio(1f),
-                            smallCell = false
+                            smallCell = false,
+                            enabled = !date.isAfter(today)
                         )
                     } else {
                         Spacer(Modifier.weight(1f).aspectRatio(1f))
@@ -281,6 +285,7 @@ private fun WeekHeatmap(
     onDayClick: (LocalDate) -> Unit
 ) {
     val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA) }
+    val today = remember { LocalDate.now() }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (0..6).forEach { index ->
@@ -305,7 +310,8 @@ private fun WeekHeatmap(
                         palette = palette,
                         onClick = { onDayClick(date) },
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                        smallCell = false
+                        smallCell = false,
+                        enabled = !date.isAfter(today)
                     )
                     Text(
                         text = "$count 次",
@@ -331,7 +337,8 @@ private fun HeatmapDayCell(
     palette: List<Color>,
     onClick: () -> Unit,
     modifier: Modifier,
-    smallCell: Boolean
+    smallCell: Boolean,
+    enabled: Boolean = true
 ) {
     val level = count.coerceIn(0, palette.lastIndex)
     val backgroundColor by animateColorAsState(
@@ -353,7 +360,7 @@ private fun HeatmapDayCell(
             .clip(shape)
             .background(backgroundColor)
             .border(borderWidth, borderColor, shape)
-            .clickable(onClick = onClick)
+            .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {

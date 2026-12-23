@@ -1,7 +1,5 @@
 package com.hwt.event.ui
 
-import android.app.DatePickerDialog
-import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -38,6 +36,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +71,7 @@ fun EventDetailScreen(
     occurrences: List<Occurrence>,
     refreshVersion: Int,
     onBack: () -> Unit,
+    onRecordNow: () -> Unit,
     onBackfill: (Long) -> Unit,
     onEditOccurrence: (Occurrence, Long) -> Unit,
     onDeleteOccurrence: (Occurrence) -> Unit,
@@ -80,13 +79,13 @@ fun EventDetailScreen(
     onTogglePin: () -> Unit,
     onDeleteEvent: () -> Unit
 ) {
-    val context = LocalContext.current
     var menuExpanded by remember(event.id) { mutableStateOf(false) }
     var heatmapPeriod by remember(event.id) { mutableStateOf(HeatmapPeriod.MONTH) }
     var anchorDate by remember(event.id) { mutableStateOf(LocalDate.now()) }
     var selectedDate by remember(event.id) { mutableStateOf<LocalDate?>(null) }
     var pendingDeleteOccurrence by remember { mutableStateOf<Occurrence?>(null) }
     var dateTimePickerRequest by remember { mutableStateOf<DateTimePickerRequest?>(null) }
+    var showDateFilterPicker by remember { mutableStateOf(false) }
 
     val periodStart = remember(anchorDate, heatmapPeriod) {
         when (heatmapPeriod) {
@@ -133,6 +132,11 @@ fun EventDetailScreen(
             HeatmapPeriod.YEAR -> today.withDayOfYear(1)
         }
     }
+    val currentPeriodName = when (heatmapPeriod) {
+        HeatmapPeriod.WEEK -> "本周"
+        HeatmapPeriod.MONTH -> "本月"
+        HeatmapPeriod.YEAR -> "今年"
+    }
     fun movePeriod(direction: Long) {
         anchorDate = when (heatmapPeriod) {
             HeatmapPeriod.WEEK -> anchorDate.plusWeeks(direction)
@@ -141,8 +145,22 @@ fun EventDetailScreen(
         }
         selectedDate = null
     }
+    fun dateOf(millis: Long): LocalDate =
+        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
+
     val visibleHistory = remember(occurrences, selectedDate) {
         selectedDate?.let { selected -> occurrences.filter { it.localDate == selected.toString() } } ?: occurrences
+    }
+    val groupedHistory = remember(visibleHistory) {
+        visibleHistory
+            .groupBy { it.localDate }
+            .entries
+            .sortedByDescending { it.key }
+            .mapNotNull { (rawDate, entries) ->
+                runCatching { LocalDate.parse(rawDate) }.getOrNull()?.let { date ->
+                    date to entries.sortedByDescending { occurrence -> occurrence.occurredAt }
+                }
+            }
     }
 
     Column(
@@ -154,7 +172,7 @@ fun EventDetailScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BoardIconButton(
@@ -162,7 +180,7 @@ fun EventDetailScreen(
                 contentDescription = "返回",
                 onClick = onBack
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(6.dp))
             Text(
                 text = event.name,
                 modifier = Modifier.weight(1f),
@@ -171,7 +189,6 @@ fun EventDetailScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.width(8.dp))
             Box {
                 BoardIconButton(
                     icon = Icons.Default.MoreVert,
@@ -201,12 +218,14 @@ fun EventDetailScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 36.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { DetailSummaryPanel(occurrences = occurrences) }
-            item {
+            item(key = "summary") { DetailSummaryPanel(occurrences = occurrences) }
+            item(key = "heatmap") {
                 BoardCard(
                     modifier = Modifier.fillMaxWidth().animateContentSize(tween(220)),
                     contentPadding = PaddingValues(14.dp)
@@ -223,7 +242,7 @@ fun EventDetailScreen(
                             }
                         }
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -264,7 +283,35 @@ fun EventDetailScreen(
                             onClick = { movePeriod(1) }
                         )
                     }
-                    Spacer(Modifier.height(10.dp))
+                    AnimatedVisibility(
+                        visible = periodStart < currentPeriodStart,
+                        enter = fadeIn(tween(180)) + expandVertically(tween(180)),
+                        exit = fadeOut(tween(120)) + shrinkVertically(tween(160))
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Surface(
+                                onClick = {
+                                    anchorDate = LocalDate.now()
+                                    selectedDate = null
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.semantics { contentDescription = "回到$currentPeriodName" }
+                            ) {
+                                Text(
+                                    text = "回到$currentPeriodName",
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     ContributionHeatmap(
                         period = heatmapPeriod,
                         anchorDate = anchorDate,
@@ -305,27 +352,11 @@ fun EventDetailScreen(
                     }
                 }
             }
-            item {
-                BoardPrimaryButton(
-                    text = "补记发生时间",
-                    onClick = {
-                        dateTimePickerRequest = DateTimePickerRequest(
-                            initialMillis = System.currentTimeMillis(),
-                            title = "补记发生时间",
-                            onConfirm = onBackfill
-                        )
-                    },
-                    leadingIcon = Icons.Default.Add,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentDescription = "补记发生时间" }
-                )
-            }
-            item {
+            item(key = "records-header") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 2.dp),
+                        .padding(top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -343,14 +374,14 @@ fun EventDetailScreen(
                     Spacer(Modifier.width(8.dp))
                     BoardSecondaryButton(
                         text = if (selectedDate == null) "选日期" else "清除筛选",
-                        leadingIcon = Icons.Default.DateRange,
-                        height = 40.dp,
+                        leadingIcon = if (selectedDate == null) Icons.Default.DateRange else null,
+                        height = 44.dp,
                         modifier = Modifier.semantics {
                             contentDescription = if (selectedDate == null) "按日期筛选记录" else "清除日期筛选"
                         },
                         onClick = {
                             if (selectedDate == null) {
-                                showDatePicker(context, LocalDate.now()) { selectedDate = it }
+                                showDateFilterPicker = true
                             } else {
                                 selectedDate = null
                             }
@@ -359,13 +390,13 @@ fun EventDetailScreen(
                 }
             }
             if (visibleHistory.isEmpty()) {
-                item {
+                item(key = "records-empty") {
                     BoardPanel(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp)
                     ) {
                         Text(
-                            text = if (occurrences.isEmpty()) "还没有记录，点击上方“补记发生时间”添加第一条。" else "这一天没有记录。",
+                            text = if (occurrences.isEmpty()) "还没有记录，点下方“记录一次”开始。" else "这一天没有记录。",
                             modifier = Modifier.fillMaxWidth(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
@@ -373,23 +404,74 @@ fun EventDetailScreen(
                         )
                     }
                 }
-            } else {
+            } else if (selectedDate != null) {
                 itemsIndexed(visibleHistory, key = { _, occurrence -> occurrence.id }) { index, occurrence ->
                     OccurrenceRow(
                         occurrence = occurrence,
                         showDivider = index != visibleHistory.lastIndex,
+                        modifier = Modifier.animateItem(),
                         onEdit = {
                             dateTimePickerRequest = DateTimePickerRequest(
                                 initialMillis = occurrence.occurredAt,
                                 title = "修改发生时间",
-                                onConfirm = { timestamp -> onEditOccurrence(occurrence, timestamp) }
+                                onConfirm = { timestamp ->
+                                    val newDate = dateOf(timestamp)
+                                    selectedDate = newDate
+                                    anchorDate = newDate
+                                    onEditOccurrence(occurrence, timestamp)
+                                }
                             )
                         },
                         onDelete = { pendingDeleteOccurrence = occurrence }
                     )
                 }
+            } else {
+                groupedHistory.forEach { (date, dayOccurrences) ->
+                    item(key = "day-header-$date") {
+                        RecordDayHeader(date = date, count = dayOccurrences.size, modifier = Modifier.animateItem())
+                    }
+                    itemsIndexed(dayOccurrences, key = { _, occurrence -> occurrence.id }) { index, occurrence ->
+                        OccurrenceRow(
+                            occurrence = occurrence,
+                            showDivider = index != dayOccurrences.lastIndex,
+                            modifier = Modifier.animateItem(),
+                            onEdit = {
+                                dateTimePickerRequest = DateTimePickerRequest(
+                                    initialMillis = occurrence.occurredAt,
+                                    title = "修改发生时间",
+                                    onConfirm = { timestamp ->
+                                        val newDate = dateOf(timestamp)
+                                        anchorDate = newDate
+                                        onEditOccurrence(occurrence, timestamp)
+                                    }
+                                )
+                            },
+                            onDelete = { pendingDeleteOccurrence = occurrence }
+                        )
+                    }
+                }
             }
         }
+
+        DetailActionBar(
+            onRecordNow = {
+                val today = LocalDate.now()
+                selectedDate = null
+                anchorDate = today
+                onRecordNow()
+            },
+            onBackfill = {
+                dateTimePickerRequest = DateTimePickerRequest(
+                    initialMillis = System.currentTimeMillis(),
+                    title = "补记发生时间",
+                    onConfirm = { timestamp ->
+                        selectedDate = null
+                        anchorDate = dateOf(timestamp)
+                        onBackfill(timestamp)
+                    }
+                )
+            }
+        )
     }
 
     dateTimePickerRequest?.let { request ->
@@ -400,6 +482,20 @@ fun EventDetailScreen(
             onConfirm = { timestamp ->
                 dateTimePickerRequest = null
                 request.onConfirm(timestamp)
+            }
+        )
+    }
+
+    if (showDateFilterPicker) {
+        BoardDatePickerDialog(
+            title = "选择筛选日期",
+            subtitle = "查看某一天的发生记录",
+            initialDate = selectedDate ?: LocalDate.now(),
+            onDismissRequest = { showDateFilterPicker = false },
+            onConfirm = { picked ->
+                showDateFilterPicker = false
+                selectedDate = picked
+                anchorDate = picked
             }
         )
     }
@@ -423,6 +519,44 @@ private data class DateTimePickerRequest(
     val onConfirm: (Long) -> Unit
 )
 
+/** Sticky bottom action bar: the two writing actions always sit in the thumb zone. */
+@Composable
+private fun DetailActionBar(onRecordNow: () -> Unit, onBackfill: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 12.dp
+    ) {
+        Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                BoardSecondaryButton(
+                    text = "补记时间",
+                    onClick = onBackfill,
+                    leadingIcon = Icons.Default.DateRange,
+                    height = 52.dp,
+                    modifier = Modifier.semantics { contentDescription = "补记发生时间" }
+                )
+                BoardPrimaryButton(
+                    text = "记录一次",
+                    onClick = onRecordNow,
+                    leadingIcon = Icons.Default.Add,
+                    height = 52.dp,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = "记录一次" }
+                )
+            }
+        }
+    }
+}
+
 /** BoardUI-style summary panel: cumulative total on the left, consistency ring on the right. */
 @Composable
 private fun DetailSummaryPanel(occurrences: List<Occurrence>) {
@@ -434,6 +568,7 @@ private fun DetailSummaryPanel(occurrences: List<Occurrence>) {
     val spanDays = remember(firstDate, today) {
         if (firstDate == null) 0 else (ChronoUnit.DAYS.between(firstDate, today).toInt().coerceAtLeast(0)) + 1
     }
+    val hasHistory = spanDays > 0 && activeDays > 0
     val activeRate = if (spanDays > 0) activeDays.toFloat() / spanDays else 0f
     val monthPrefix = remember(today) { "%04d-%02d".format(today.year, today.monthValue) }
     val monthCount = remember(occurrences, monthPrefix) { occurrences.count { it.localDate.startsWith(monthPrefix) } }
@@ -459,8 +594,8 @@ private fun DetailSummaryPanel(occurrences: List<Occurrence>) {
                     modifier = Modifier.padding(top = 6.dp),
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    Text(
-                        text = occurrences.size.toString(),
+                    AnimatedMetric(
+                        value = occurrences.size.toString(),
                         style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -485,13 +620,13 @@ private fun DetailSummaryPanel(occurrences: List<Occurrence>) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 RingGauge(
-                    progress = activeRate,
+                    progress = if (hasHistory) activeRate else 0f,
                     size = 78.dp,
                     strokeWidth = 8.dp,
                     color = MaterialTheme.colorScheme.primary
                 ) {
                     Text(
-                        text = "${(activeRate * 100).roundToInt()}%",
+                        text = if (hasHistory) "${(activeRate * 100).roundToInt()}%" else "—",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -508,25 +643,66 @@ private fun DetailSummaryPanel(occurrences: List<Occurrence>) {
     }
 }
 
+/** Day divider for the record timeline: “今天 · 12月24日 周四 … 3 条”. */
+@Composable
+private fun RecordDayHeader(date: LocalDate, count: Int, modifier: Modifier = Modifier) {
+    val today = LocalDate.now()
+    val label = when (date) {
+        today -> "今天"
+        today.minusDays(1) -> "昨天"
+        else -> if (date.year == today.year) {
+            date.format(DateTimeFormatter.ofPattern("M月d日", Locale.CHINA))
+        } else {
+            date.format(DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA))
+        }
+    }
+    val weekday = date.format(DateTimeFormatter.ofPattern("EEE", Locale.CHINA))
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 2.dp, end = 2.dp, top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = weekday,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = "$count 条",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 @Composable
 private fun OccurrenceRow(
     occurrence: Occurrence,
     showDivider: Boolean,
+    modifier: Modifier = Modifier,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember(occurrence.id) { mutableStateOf(false) }
-    val formatted = remember(occurrence.occurredAt) {
+    val timeText = remember(occurrence.occurredAt) {
         Instant.ofEpochMilli(occurrence.occurredAt)
             .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("yyyy年M月d日 HH:mm", Locale.CHINA))
+            .format(DateTimeFormatter.ofPattern("HH:mm:ss", Locale.CHINA))
     }
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 62.dp)
-                .padding(start = 2.dp),
+                .heightIn(min = 58.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -544,20 +720,14 @@ private fun OccurrenceRow(
                 )
             }
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = formatted,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "发生时间",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
+            Text(
+                text = timeText,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
             Box {
                 BoardIconButton(
                     icon = Icons.Default.MoreVert,
@@ -581,23 +751,9 @@ private fun OccurrenceRow(
         }
         if (showDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = 50.dp),
+                modifier = Modifier.padding(start = 48.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f)
             )
         }
     }
-}
-
-private fun showDatePicker(
-    context: Context,
-    initialDate: LocalDate,
-    onSelected: (LocalDate) -> Unit
-) {
-    DatePickerDialog(
-        context,
-        { _, year, month, dayOfMonth -> onSelected(LocalDate.of(year, month + 1, dayOfMonth)) },
-        initialDate.year,
-        initialDate.monthValue - 1,
-        initialDate.dayOfMonth
-    ).show()
 }

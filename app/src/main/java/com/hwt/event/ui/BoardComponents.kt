@@ -1,12 +1,22 @@
 package com.hwt.event.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,11 +54,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,6 +73,54 @@ internal object BoardShapes {
     val Panel = RoundedCornerShape(18.dp)
     val Control = RoundedCornerShape(12.dp)
     val Small = RoundedCornerShape(10.dp)
+}
+
+/** Subtle spring press feedback (scale 0.96) for primary tap targets. */
+@Composable
+internal fun Modifier.pressScale(
+    interactionSource: MutableInteractionSource,
+    enabled: Boolean = true,
+    pressedScale: Float = 0.96f
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) pressedScale else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 1200f),
+        label = "press-scale"
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** Slides a metric in from below when its value changes, e.g. after recording or switching filters. */
+@Composable
+internal fun AnimatedMetric(
+    value: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    fontWeight: FontWeight? = null
+) {
+    AnimatedContent(
+        targetState = value,
+        modifier = modifier,
+        transitionSpec = {
+            (slideInVertically(tween(180)) { it / 2 } + fadeIn(tween(160))) togetherWith
+                (slideOutVertically(tween(140)) { -it / 2 } + fadeOut(tween(120))) using
+                SizeTransform(clip = false)
+        },
+        label = "animated-metric"
+    ) { target ->
+        Text(
+            text = target,
+            style = style,
+            color = color,
+            fontWeight = fontWeight,
+            maxLines = 1
+        )
+    }
 }
 
 /** White surface with a hairline border, the base container used across BoardUI. */
@@ -126,12 +187,14 @@ internal fun BoardPrimaryButton(
     leadingIcon: ImageVector? = null,
     height: Dp = 48.dp
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(height),
+        modifier = modifier.height(height).pressScale(interactionSource, enabled),
         shape = BoardShapes.Control,
         contentPadding = PaddingValues(horizontal = 16.dp),
+        interactionSource = interactionSource,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -161,14 +224,16 @@ internal fun BoardSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
-    height: Dp = 42.dp
+    height: Dp = 44.dp
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(height),
+        modifier = modifier.height(height).pressScale(interactionSource, enabled),
         shape = BoardShapes.Control,
         contentPadding = PaddingValues(horizontal = 14.dp),
+        interactionSource = interactionSource,
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -184,7 +249,7 @@ internal fun BoardSecondaryButton(
     }
 }
 
-/** 40dp soft-filled icon button used in headers and card toolbars. */
+/** 40dp soft-filled icon button with a 48dp touch target. */
 @Composable
 internal fun BoardIconButton(
     icon: ImageVector,
@@ -198,23 +263,30 @@ internal fun BoardIconButton(
     val background = if (enabled) containerColor else containerColor.copy(alpha = 0.55f)
     Box(
         modifier = modifier
-            .size(40.dp)
+            .size(48.dp)
             .clip(CircleShape)
-            .background(background)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (enabled) contentColor else contentColor.copy(alpha = 0.35f),
-            modifier = Modifier.size(20.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(background),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (enabled) contentColor else contentColor.copy(alpha = 0.35f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
-/** Circular ‹ / › button used for period navigation, mirroring BoardUI's range switcher. */
+/** Circular ‹ / › button (48dp touch target) used for period navigation. */
 @Composable
 internal fun BoardChevronButton(
     label: String,
@@ -227,20 +299,27 @@ internal fun BoardChevronButton(
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
-            .size(size)
+            .size(48.dp)
             .clip(CircleShape)
-            .background(if (enabled) scheme.surfaceVariant else scheme.surfaceVariant.copy(alpha = 0.55f))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.4f),
-            fontSize = 22.sp,
-            lineHeight = 22.sp,
-            fontWeight = FontWeight.Medium
-        )
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(if (enabled) scheme.surfaceVariant else scheme.surfaceVariant.copy(alpha = 0.55f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = label,
+                color = if (enabled) scheme.onSurface else scheme.onSurfaceVariant.copy(alpha = 0.4f),
+                fontSize = 22.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
     }
 }
 
@@ -404,13 +483,11 @@ internal fun StatColumn(
             modifier = Modifier.padding(top = 8.dp),
             verticalAlignment = Alignment.Bottom
         ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium,
+            AnimatedMetric(
+                value = value,
+                style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = (-0.4).sp),
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                letterSpacing = (-0.4).sp,
-                maxLines = 1
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.width(3.dp))
             Text(
