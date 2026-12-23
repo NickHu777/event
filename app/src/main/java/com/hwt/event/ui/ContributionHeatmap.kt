@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.hwt.event.ui.theme.BoardUi
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -47,22 +49,6 @@ internal enum class HeatmapPeriod(val label: String) {
     YEAR("年")
 }
 
-private val LightHeatmapLevels = listOf(
-    Color(0xFFEBEDF0),
-    Color(0xFFACE4BC),
-    Color(0xFF65C987),
-    Color(0xFF31A354),
-    Color(0xFF176D3A)
-)
-
-private val DarkHeatmapLevels = listOf(
-    Color(0xFF26322B),
-    Color(0xFF9BD6A9),
-    Color(0xFF5CBF79),
-    Color(0xFF36A05B),
-    Color(0xFF1D7040)
-)
-
 private val WeekdayLabels = listOf("Mon", "", "Wed", "", "Fri", "", "")
 private val WeekdayNamesChinese = listOf("一", "二", "三", "四", "五", "六", "日")
 private val WeekdayNamesForWeekView = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
@@ -70,6 +56,38 @@ private val CellSize = 5.dp
 private val CellGap = 1.dp
 private val WeekdayLabelWidth = 24.dp
 private val SmallCellShape = RoundedCornerShape(1.5.dp)
+private val MonthCellShape = RoundedCornerShape(10.dp)
+
+/**
+ * Five-step ramp derived from the current accent colour: the empty cell stays
+ * neutral (#F2F2F2 / #232323), while activity tiers blend toward the accent.
+ */
+@Composable
+private fun rememberHeatmapPalette(): List<Color> {
+    val dark = isSystemInDarkTheme()
+    val accent = MaterialTheme.colorScheme.primary
+    return remember(accent, dark) {
+        val empty = if (dark) Color(0xFF232323) else BoardUi.PaperDeep
+        if (dark) {
+            val base = BoardUi.NightPanel
+            listOf(
+                empty,
+                lerp(base, accent, 0.40f),
+                lerp(base, accent, 0.62f),
+                lerp(base, accent, 0.82f),
+                lerp(accent, Color.White, 0.10f)
+            )
+        } else {
+            listOf(
+                empty,
+                lerp(Color.White, accent, 0.18f),
+                lerp(Color.White, accent, 0.40f),
+                lerp(Color.White, accent, 0.64f),
+                lerp(accent, Color.Black, 0.24f)
+            )
+        }
+    }
+}
 
 @Composable
 internal fun ContributionHeatmap(
@@ -79,7 +97,7 @@ internal fun ContributionHeatmap(
     selectedDate: LocalDate?,
     onDayClick: (LocalDate) -> Unit
 ) {
-    val palette = if (isSystemInDarkTheme()) DarkHeatmapLevels else LightHeatmapLevels
+    val palette = rememberHeatmapPalette()
     when (period) {
         HeatmapPeriod.YEAR -> YearHeatmap(
             year = anchorDate.year,
@@ -177,10 +195,11 @@ private fun YearHeatmap(
                             val dayIndex = week * 7 + weekday - dayOffset
                             if (dayIndex in 0 until dayCount) {
                                 val date = firstDay.plusDays(dayIndex.toLong())
+                                val count = dayCounts[date.toString()] ?: 0
                                 HeatmapDayCell(
-                                    count = dayCounts[date.toString()] ?: 0,
+                                    count = count,
                                     label = null,
-                                    description = "${date.format(dateFormatter)}，${dayCounts[date.toString()] ?: 0} 次",
+                                    description = "${date.format(dateFormatter)}，$count 次",
                                     isSelected = date == selectedDate,
                                     palette = palette,
                                     onClick = { onDayClick(date) },
@@ -212,8 +231,8 @@ private fun MonthHeatmap(
     val weekCount = (leadingDays + dayCount + 6) / 7
     val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             WeekdayNamesChinese.forEach { weekday ->
                 Text(
                     text = weekday,
@@ -226,7 +245,7 @@ private fun MonthHeatmap(
             }
         }
         repeat(weekCount) { week ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(7) { weekday ->
                     val day = week * 7 + weekday - leadingDays + 1
                     if (day in 1..dayCount) {
@@ -262,42 +281,44 @@ private fun WeekHeatmap(
     onDayClick: (LocalDate) -> Unit
 ) {
     val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA) }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        (0..6).forEach { index ->
-            val date = weekStart.plusDays(index.toLong())
-            val count = dayCounts[date.toString()] ?: 0
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    WeekdayNamesForWeekView[index],
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 9.sp,
-                    maxLines = 1
-                )
-                HeatmapDayCell(
-                    count = count,
-                    label = date.dayOfMonth.toString(),
-                    description = "${date.format(dateFormatter)}，$count 次",
-                    isSelected = date == selectedDate,
-                    palette = palette,
-                    onClick = { onDayClick(date) },
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                    smallCell = false
-                )
-                Text(
-                    "$count 次",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 9.sp,
-                    maxLines = 1
-                )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (0..6).forEach { index ->
+                val date = weekStart.plusDays(index.toLong())
+                val count = dayCounts[date.toString()] ?: 0
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = WeekdayNamesForWeekView[index],
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1
+                    )
+                    HeatmapDayCell(
+                        count = count,
+                        label = date.dayOfMonth.toString(),
+                        description = "${date.format(dateFormatter)}，$count 次",
+                        isSelected = date == selectedDate,
+                        palette = palette,
+                        onClick = { onDayClick(date) },
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                        smallCell = false
+                    )
+                    Text(
+                        text = "$count 次",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        maxLines = 1
+                    )
+                }
             }
         }
+        HeatmapLegend(palette)
     }
-    Spacer(Modifier.height(10.dp))
-    HeatmapLegend(palette)
 }
 
 @Composable
@@ -313,43 +334,37 @@ private fun HeatmapDayCell(
     smallCell: Boolean
 ) {
     val level = count.coerceIn(0, palette.lastIndex)
-    val targetColor = palette[level]
     val backgroundColor by animateColorAsState(
-        targetValue = targetColor,
+        targetValue = palette[level],
         animationSpec = tween(durationMillis = 200),
         label = "heatmap-cell-color"
     )
-    val textColor = if (backgroundColor.luminance() > 0.46f) {
-        Color(0xFF173C29)
-    } else {
-        Color.White
+    val labelColor = when {
+        count == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+        backgroundColor.luminance() > 0.25f -> Color(0xFF0A0A0A)
+        else -> Color.White
     }
-    val shape = if (smallCell) SmallCellShape else RoundedCornerShape(8.dp)
-    val borderColor = when {
-        isSelected -> MaterialTheme.colorScheme.primary
-        count == 0 && isSystemInDarkTheme() -> Color(0xFF3D4A42)
-        count == 0 -> Color(0xFFD8DEE4)
-        else -> Color.Transparent
-    }
+    val shape = if (smallCell) SmallCellShape else MonthCellShape
+    val borderColor = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent
+    val borderWidth = if (isSelected) 2.dp else 0.dp
 
     Box(
         modifier = modifier
             .clip(shape)
             .background(backgroundColor)
-            .border(if (isSelected) 2.dp else if (smallCell) 0.5.dp else 0.dp, borderColor, shape)
+            .border(borderWidth, borderColor, shape)
             .clickable(onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
         if (label != null) {
-            val labelColor = if (count == 0) MaterialTheme.colorScheme.onSurfaceVariant else textColor
             if (countLabel == null) {
                 Text(
                     text = label,
                     color = labelColor,
-                    fontSize = if (smallCell) 7.sp else 11.sp,
+                    fontSize = if (smallCell) 7.sp else 12.sp,
                     lineHeight = if (smallCell) 8.sp else 14.sp,
-                    fontWeight = if (count > 0) FontWeight.SemiBold else FontWeight.Normal,
+                    fontWeight = if (count > 0) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1
                 )
             } else {
@@ -360,16 +375,16 @@ private fun HeatmapDayCell(
                     Text(
                         text = label,
                         color = labelColor,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         lineHeight = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1
                     )
                     Text(
                         text = countLabel,
-                        color = labelColor,
-                        fontSize = 9.sp,
-                        lineHeight = 11.sp,
+                        color = labelColor.copy(alpha = 0.85f),
+                        fontSize = 8.5.sp,
+                        lineHeight = 12.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1
                     )
@@ -388,17 +403,13 @@ private fun HeatmapLegend(palette: List<Color>) {
     ) {
         Text("少", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
         Spacer(Modifier.width(5.dp))
-        palette.forEachIndexed { index, color ->
-            Spacer(
+        palette.forEach { color ->
+            Box(
                 Modifier
                     .padding(end = 3.dp)
                     .size(10.dp)
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(3.dp))
                     .background(color)
-                    .then(
-                        if (index == 0) Modifier.border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp))
-                        else Modifier
-                    )
             )
         }
         Text("多", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)

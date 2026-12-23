@@ -4,19 +4,24 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,43 +32,51 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,29 +86,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.ImeAction
 import com.hwt.event.data.EventItem
 import com.hwt.event.data.EventStore
-import com.hwt.event.data.Occurrence
 import com.hwt.event.data.UpdateClient
 import com.hwt.event.data.UpdateInfo
+import com.hwt.event.ui.theme.BoardUi
 import com.hwt.event.ui.theme.EventPalette
-import kotlinx.coroutines.launch
+import com.hwt.event.ui.theme.contrastInk
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
-import java.io.IOException
 import java.io.File
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.text.Collator
 import java.time.Instant
@@ -114,6 +130,11 @@ fun EventApp(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var events by remember { mutableStateOf(store.getEvents()) }
+    var dayCounts by remember {
+        mutableStateOf(store.getDailyCounts(LocalDate.now().minusDays(365).toString()))
+    }
+    var recordFeedback by remember { mutableStateOf<RecordFeedback?>(null) }
+    var recordFeedbackRevision by remember { mutableIntStateOf(0) }
     var refreshVersion by remember { mutableIntStateOf(0) }
     var selectedEventId by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
@@ -126,8 +147,17 @@ fun EventApp(
     var isDownloadingUpdate by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("更新源尚未配置") }
 
+    LaunchedEffect(recordFeedbackRevision) {
+        val revision = recordFeedbackRevision
+        if (recordFeedback != null) {
+            delay(2400)
+            if (recordFeedbackRevision == revision) recordFeedback = null
+        }
+    }
+
     fun refresh() {
         events = store.getEvents()
+        dayCounts = store.getDailyCounts(LocalDate.now().minusDays(365).toString())
         refreshVersion++
     }
 
@@ -202,19 +232,23 @@ fun EventApp(
 
     fun recordOne(eventId: String) {
         val occurrenceId = store.recordOne(eventId)
+        val eventName = events.firstOrNull { it.id == eventId }?.name ?: "事件"
+        val previousRecords = recordFeedback?.takeUnless { it.isUndone }?.entries.orEmpty()
+        recordFeedback = RecordFeedback(
+            entries = previousRecords + UndoableRecord(occurrenceId, eventName)
+        )
+        recordFeedbackRevision++
         refresh()
-        scope.launch {
-            val result = snackbarHostState.showSnackbar(
-                message = "已记录一次",
-                actionLabel = "撤销",
-                duration = SnackbarDuration.Short
-            )
-            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                store.deleteOccurrence(occurrenceId)
-                refresh()
-                snackbarHostState.showSnackbar("已撤销这次记录")
-            }
-        }
+    }
+
+    fun undoLatestRecord() {
+        val feedback = recordFeedback ?: return
+        val latest = feedback.entries.lastOrNull() ?: return
+        store.deleteOccurrence(latest.occurrenceId)
+        refresh()
+        val remaining = feedback.entries.dropLast(1)
+        recordFeedback = feedback.copy(entries = remaining, isUndone = remaining.isEmpty())
+        recordFeedbackRevision++
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -263,6 +297,13 @@ fun EventApp(
         else -> "home"
     }
 
+    LaunchedEffect(screen) {
+        if (screen != "home" && recordFeedback != null) {
+            recordFeedback = null
+            recordFeedbackRevision++
+        }
+    }
+
     BackHandler(enabled = selectedEventId != null || showSettings) {
         when {
             showSettings -> showSettings = false
@@ -274,8 +315,11 @@ fun EventApp(
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .shadow(3.dp, RoundedCornerShape(14.dp)),
                     snackbarData = data,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(14.dp),
                     containerColor = MaterialTheme.colorScheme.inverseSurface,
                     contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                     actionColor = MaterialTheme.colorScheme.inversePrimary
@@ -356,9 +400,12 @@ fun EventApp(
 
                     else -> HomeScreen(
                         events = sortedEvents,
+                        dayCounts = dayCounts,
+                        recordFeedback = recordFeedback,
                         onCreateEvent = { showCreateEvent = true },
                         onOpenEvent = { selectedEventId = it.id },
                         onRecordOne = { recordOne(it.id) },
+                        onUndoRecord = ::undoLatestRecord,
                         onSettings = { showSettings = true }
                     )
                 }
@@ -367,7 +414,7 @@ fun EventApp(
     }
 
     if (showCreateEvent) {
-        EventNameDialog(
+        EventNameSheet(
             title = "新建事件",
             confirmLabel = "创建",
             onDismiss = { showCreateEvent = false },
@@ -380,7 +427,7 @@ fun EventApp(
         )
     }
     editEvent?.let { event ->
-        EventNameDialog(
+        EventNameSheet(
             title = "修改事件名称",
             confirmLabel = "保存",
             initialName = event.name,
@@ -394,22 +441,21 @@ fun EventApp(
         )
     }
     deleteEvent?.let { event ->
-        AlertDialog(
-            onDismissRequest = { deleteEvent = null },
-            shape = RoundedCornerShape(28.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("删除“${event.name}”？") },
-            text = { Text("这个事件和它的所有发生记录都会从本机删除。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    store.deleteEvent(event.id)
-                    if (selectedEventId == event.id) selectedEventId = null
-                    deleteEvent = null
-                    refresh()
-                    showMessage("事件已删除")
-                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+        EventDeleteDialog(
+            title = "删除“${event.name}”？",
+            message = if (event.totalCount > 0) {
+                "这会同时删除 ${event.totalCount} 条发生记录，且无法撤销。"
+            } else {
+                "这个事件还没有发生记录。删除后无法撤销。"
             },
-            dismissButton = { TextButton(onClick = { deleteEvent = null }) { Text("取消") } }
+            onDismissRequest = { deleteEvent = null },
+            onConfirm = {
+                store.deleteEvent(event.id)
+                if (selectedEventId == event.id) selectedEventId = null
+                deleteEvent = null
+                refresh()
+                showMessage("事件已删除")
+            }
         )
     }
     updateCandidate?.let { update ->
@@ -420,27 +466,54 @@ fun EventApp(
                     downloadedUpdate = null
                 }
             },
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(24.dp),
             containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("发现 event 新版本 ${update.versionName}") },
+            tonalElevation = 0.dp,
+            icon = {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        "新版本",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            title = { Text("event ${update.versionName}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
             text = {
-                Column {
-                    if (update.changelog.isNotBlank()) Text(update.changelog)
-                    else Text("可以下载并安装这个版本。")
-                    Spacer(Modifier.height(10.dp))
-                    Text(updateStatus, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BoardPanel(
+                        contentPadding = PaddingValues(13.dp),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text(
+                            text = update.changelog.ifBlank { "可以下载并安装这个版本。" },
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Text(
+                        updateStatus,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             },
             confirmButton = {
-                Button(
-                    enabled = !isDownloadingUpdate,
+                BoardPrimaryButton(
+                    text = if (downloadedUpdate == null) "下载更新" else "安装更新",
                     onClick = {
                         val apk = downloadedUpdate
                         if (apk == null) downloadUpdate(update) else installUpdate(apk)
-                    }
-                ) {
-                    Text(if (downloadedUpdate == null) "下载更新" else "安装")
-                }
+                    },
+                    enabled = !isDownloadingUpdate,
+                    height = 44.dp
+                )
             },
             dismissButton = {
                 TextButton(
@@ -449,141 +522,506 @@ fun EventApp(
                         updateCandidate = null
                         downloadedUpdate = null
                     }
-                ) { Text("稍后") }
+                ) { Text("稍后", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium) }
             }
         )
     }
 }
 
 @Composable
-private fun HomeScreen(
-    events: List<EventItem>,
-    onCreateEvent: () -> Unit,
-    onOpenEvent: (EventItem) -> Unit,
-    onRecordOne: (EventItem) -> Unit,
-    onSettings: () -> Unit
+internal fun EventDeleteDialog(
+    title: String,
+    message: String,
+    onDismissRequest: () -> Unit,
+    onConfirm: () -> Unit
 ) {
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "event",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    TextButton(onClick = onSettings) { Text("设置") }
-                }
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        icon = {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.errorContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer
+                )
             }
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("事件", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.weight(1f))
-                    if (events.isNotEmpty()) {
-                        Text("${events.size}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
+        },
+        title = { Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = BoardShapes.Control,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError
+                ),
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp)
+            ) {
+                Text("删除", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
             }
-            if (events.isEmpty()) {
-                item {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 52.dp, bottom = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("还没有事件", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "点击右下角 + 新建事件",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
-            } else {
-                items(events, key = { it.id }) { event ->
-                    EventCard(
-                        event = event,
-                        onOpen = { onOpenEvent(event) },
-                        onRecordOne = { onRecordOne(event) }
-                    )
-                }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest, shape = BoardShapes.Control) {
+                Text("取消", color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
             }
         }
-        FloatingActionButton(
-            onClick = onCreateEvent,
+    )
+}
+
+private data class UndoableRecord(val occurrenceId: String, val eventName: String)
+
+private data class RecordFeedback(
+    val entries: List<UndoableRecord>,
+    val isUndone: Boolean = false
+)
+
+@Composable
+private fun RecordFeedbackBanner(feedback: RecordFeedback, onUndo: () -> Unit) {
+    val latestRecord = feedback.entries.lastOrNull()
+    val dark = isSystemInDarkTheme()
+    val doneBackground = if (dark) Color(0xFF123B27) else Color(0xFFE4F7EC)
+    val doneForeground = if (dark) Color(0xFF5FD98F) else Color(0xFF1E9E5A)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 420.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 4.dp
+    ) {
+        Row(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 20.dp, bottom = 18.dp)
-                .semantics { contentDescription = "新建事件" },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = CircleShape
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(Icons.Default.Add, contentDescription = null)
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(if (feedback.isUndone) MaterialTheme.colorScheme.surfaceVariant else doneBackground),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.Check,
+                    contentDescription = null,
+                    tint = if (feedback.isUndone) MaterialTheme.colorScheme.onSurfaceVariant else doneForeground,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = when {
+                        feedback.isUndone -> "已撤销"
+                        feedback.entries.size > 1 -> "已记录 ${feedback.entries.size} 次"
+                        else -> "已记录一次"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = if (feedback.isUndone) "刚才的记录已移除" else "“${latestRecord?.eventName.orEmpty()}”",
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (!feedback.isUndone && latestRecord != null) {
+                TextButton(
+                    onClick = onUndo,
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .semantics { contentDescription = "撤销刚才的记录" },
+                    shape = BoardShapes.Small
+                ) {
+                    Text("撤销", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun EventCard(
+private fun HomeScreen(
+    events: List<EventItem>,
+    dayCounts: Map<String, Int>,
+    recordFeedback: RecordFeedback?,
+    onCreateEvent: () -> Unit,
+    onOpenEvent: (EventItem) -> Unit,
+    onRecordOne: (EventItem) -> Unit,
+    onUndoRecord: () -> Unit,
+    onSettings: () -> Unit
+) {
+    val pinnedEvents = remember(events) { events.filter(EventItem::isPinned) }
+    val regularEvents = remember(events) { events.filterNot(EventItem::isPinned) }
+    val today = LocalDate.now()
+    val lastSevenDays = remember(today) { (6 downTo 0).map { offset -> today.minusDays(offset.toLong()) } }
+    val weekCounts = remember(lastSevenDays, dayCounts) { lastSevenDays.map { dayCounts[it.toString()] ?: 0 } }
+    val weekTotal = weekCounts.sum()
+    val todayCount = weekCounts.lastOrNull() ?: 0
+    val streak = remember(dayCounts, today) {
+        var cursor = if ((dayCounts[today.toString()] ?: 0) > 0) today else today.minusDays(1)
+        var days = 0
+        while ((dayCounts[cursor.toString()] ?: 0) > 0 && days < 366) {
+            days++
+            cursor = cursor.minusDays(1)
+        }
+        days
+    }
+    val barLabels = remember(lastSevenDays) {
+        val weekdayNames = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+        lastSevenDays.map { weekdayNames[it.dayOfWeek.value - 1] }
+    }
+    val weekRangeLabel = remember(lastSevenDays) {
+        val first = lastSevenDays.first()
+        val last = lastSevenDays.last()
+        "${first.monthValue}/${first.dayOfMonth} – ${last.monthValue}/${last.dayOfMonth}"
+    }
+    val todayLabel = remember(today) { today.format(DateTimeFormatter.ofPattern("M月d日 EEE", Locale.CHINA)) }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "event",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = todayLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                BoardPrimaryButton(
+                    text = "新建",
+                    onClick = onCreateEvent,
+                    leadingIcon = Icons.Default.Add,
+                    height = 40.dp,
+                    modifier = Modifier.semantics { contentDescription = "新建事件" }
+                )
+                Spacer(Modifier.width(8.dp))
+                BoardIconButton(
+                    icon = Icons.Default.Settings,
+                    contentDescription = "设置",
+                    onClick = onSettings
+                )
+            }
+
+            AnimatedVisibility(
+                visible = recordFeedback != null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                enter = expandVertically(tween(200)) + fadeIn(tween(160)),
+                exit = fadeOut(tween(120)) + shrinkVertically(tween(180))
+            ) {
+                recordFeedback?.let { feedback ->
+                    Box(Modifier.padding(bottom = 8.dp)) {
+                        RecordFeedbackBanner(feedback = feedback, onUndo = onUndoRecord)
+                    }
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (events.isEmpty()) {
+                    item { EmptyEventsPanel(onCreateEvent = onCreateEvent) }
+                } else {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            BoardSectionHeader(title = "概览")
+                            BoardPanel(contentPadding = PaddingValues(16.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "近 7 天记录",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    BoardBadge(
+                                        text = weekRangeLabel,
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.padding(top = 6.dp),
+                                    verticalAlignment = Alignment.Bottom
+                                ) {
+                                    Text(
+                                        text = weekTotal.toString(),
+                                        style = MaterialTheme.typography.displayMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "次",
+                                        modifier = Modifier.padding(bottom = 5.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.height(14.dp))
+                                WeeklyBarChart(
+                                    values = weekCounts,
+                                    labels = barLabels,
+                                    highlightIndex = weekCounts.lastIndex
+                                )
+                            }
+                            BoardPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    StatColumn(
+                                        dotColor = BoardUi.Blue,
+                                        label = "今日",
+                                        value = todayCount.toString(),
+                                        unit = "次",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    StatColumn(
+                                        dotColor = BoardUi.Purple,
+                                        label = "本周",
+                                        value = weekTotal.toString(),
+                                        unit = "次",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    StatColumn(
+                                        dotColor = BoardUi.Green,
+                                        label = "连续",
+                                        value = streak.toString(),
+                                        unit = "天",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (pinnedEvents.isNotEmpty()) {
+                        item {
+                            BoardSectionHeader(
+                                title = "置顶",
+                                modifier = Modifier.padding(top = 12.dp),
+                                trailing = {
+                                    BoardBadge(
+                                        text = "${pinnedEvents.size} 个",
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            )
+                        }
+                        items(pinnedEvents, key = { it.id }) { event ->
+                            EventRow(
+                                event = event,
+                                onOpen = { onOpenEvent(event) },
+                                onRecordOne = { onRecordOne(event) }
+                            )
+                        }
+                    }
+                    if (regularEvents.isNotEmpty()) {
+                        item {
+                            BoardSectionHeader(
+                                title = if (pinnedEvents.isEmpty()) "全部事件" else "事件",
+                                modifier = Modifier.padding(top = 12.dp),
+                                trailing = {
+                                    BoardBadge(
+                                        text = "${regularEvents.size} 个",
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            )
+                        }
+                        items(regularEvents, key = { it.id }) { event ->
+                            EventRow(
+                                event = event,
+                                onOpen = { onOpenEvent(event) },
+                                onRecordOne = { onRecordOne(event) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyEventsPanel(onCreateEvent: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        BoardPanel(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 26.dp)
+        ) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.DateRange,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = "还没有事件",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "创建第一个事件，每次点击只记录一次发生。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(18.dp))
+                BoardPrimaryButton(
+                    text = "新建事件",
+                    onClick = onCreateEvent,
+                    leadingIcon = Icons.Default.Add,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = "新建事件" }
+                )
+            }
+        }
+        Text(
+            text = "所有记录只保存在这台设备上",
+            modifier = Modifier.padding(top = 14.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun EventRow(
     event: EventItem,
     onOpen: () -> Unit,
     onRecordOne: () -> Unit
 ) {
-    Card(
-        onClick = onOpen,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
+    val scheme = MaterialTheme.colorScheme
+    BoardCard(onClick = onOpen) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+                .heightIn(min = 68.dp)
+                .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = event.name,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            FilledTonalIconButton(
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(scheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = event.name.trim().take(1).ifEmpty { "?" },
+                    color = scheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = event.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = scheme.onSurface,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (event.isPinned) {
+                        Spacer(Modifier.width(6.dp))
+                        BoardBadge(text = "置顶")
+                    }
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = if (event.totalCount == 0) {
+                        "还没有记录"
+                    } else {
+                        "共 ${event.totalCount} 次 · ${lastActivityLabel(event.lastOccurredAt)}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Surface(
                 onClick = onRecordOne,
                 modifier = Modifier
-                    .size(48.dp)
+                    .width(54.dp)
+                    .height(40.dp)
                     .semantics { contentDescription = "${event.name} 记录一次" },
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                shape = CircleShape
+                shape = RoundedCornerShape(12.dp),
+                color = scheme.primary,
+                contentColor = scheme.onPrimary
             ) {
-                Icon(Icons.Default.Add, contentDescription = null)
+                Box(contentAlignment = Alignment.Center) {
+                    Text("+1", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
@@ -603,109 +1041,141 @@ private fun SettingsScreen(
     isDownloadingUpdate: Boolean,
     onCheckUpdates: () -> Unit
 ) {
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 20.dp)
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = "返回" }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
-            }
-            Text("设置与迁移", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        }
-        Spacer(Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text("主题配色", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "选择应用的主色调，切换后立即生效。",
-                    modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(top = 10.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BoardIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回",
+                    onClick = onBack
                 )
-                EventPalette.entries.forEach { palette ->
-                    val isSelected = selectedPalette == palette
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                            )
-                            .clickable { onPaletteChange(palette) }
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            modifier = Modifier.size(20.dp),
-                            shape = CircleShape,
-                            color = palette.previewColor
-                        ) {}
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = palette.label,
-                            modifier = Modifier.weight(1f),
-                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                        )
-                        RadioButton(selected = isSelected, onClick = { onPaletteChange(palette) })
-                    }
-                    if (palette != EventPalette.entries.last()) Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = "设置",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        item {
+            BoardPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StatColumn(
+                        dotColor = BoardUi.Blue,
+                        label = "事件",
+                        value = eventCount.toString(),
+                        unit = "个",
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatColumn(
+                        dotColor = BoardUi.Purple,
+                        label = "记录",
+                        value = occurrenceCount.toString(),
+                        unit = "条",
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text("本机数据", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(6.dp))
-                Text("$eventCount 个事件 · $occurrenceCount 条记录", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("记录保存在手机本地。迁移时导出备份文件，再在新设备导入。", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(14.dp))
-                Button(onClick = onExport, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) { Text("导出备份文件") }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) { Text("导入并合并备份") }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BoardSectionHeader(title = "外观", subtitle = "选择应用的强调色")
+                BoardCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        EventPalette.entries.forEach { palette ->
+                            PaletteSwatch(
+                                palette = palette,
+                                selected = palette == selectedPalette,
+                                onClick = { onPaletteChange(palette) }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 4.dp, top = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(selectedPalette.previewColor)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "当前主题色：${selectedPalette.label}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "深色模式跟随系统",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        ) {
-            Column(Modifier.padding(18.dp)) {
-                Text("应用更新", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text("${updateStatus}\n更新包会先校验完整性，再交给 Android 系统安装。", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = onCheckUpdates,
-                    enabled = !isCheckingUpdate && !isDownloadingUpdate,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Text(if (isCheckingUpdate) "正在检查…" else if (isDownloadingUpdate) "正在下载…" else "检查更新")
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BoardSectionHeader(
+                    title = "数据与迁移",
+                    subtitle = "$eventCount 个事件 · $occurrenceCount 条记录保存在本机"
+                )
+                BoardCard {
+                    SettingsActionRow(
+                        title = "导出备份",
+                        subtitle = "保存所有事件和发生记录",
+                        action = "导出",
+                        onClick = onExport
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    SettingsActionRow(
+                        title = "导入备份",
+                        subtitle = "从备份恢复并合并到本机数据",
+                        action = "导入",
+                        onClick = onImport
+                    )
+                }
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BoardSectionHeader(title = "应用更新", subtitle = updateStatus)
+                BoardCard(contentPadding = PaddingValues(16.dp)) {
+                    Text(
+                        text = "更新包会先校验完整性，再交给 Android 系统安装。",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    BoardPrimaryButton(
+                        text = if (isCheckingUpdate) "正在检查…" else if (isDownloadingUpdate) "正在下载…" else "检查更新",
+                        onClick = onCheckUpdates,
+                        enabled = !isCheckingUpdate && !isDownloadingUpdate,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -713,7 +1183,66 @@ private fun SettingsScreen(
 }
 
 @Composable
-private fun EventNameDialog(
+private fun PaletteSwatch(palette: EventPalette, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = "${palette.label}色主题" },
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
+            Box(
+                Modifier
+                    .size(36.dp)
+                    .border(1.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(palette.previewColor),
+            contentAlignment = Alignment.Center
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = palette.previewColor.contrastInk(),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsActionRow(title: String, subtitle: String, action: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(1.dp))
+            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(action, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.width(2.dp))
+        Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 20.sp)
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun EventNameSheet(
     title: String,
     confirmLabel: String,
     initialName: String = "",
@@ -722,51 +1251,66 @@ private fun EventNameDialog(
 ) {
     var name by remember(title, initialName) { mutableStateOf(initialName) }
     val cleanName = name.trim()
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(28.dp),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text(title) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(60) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("事件名称") },
-                    placeholder = { Text("例如：喝水、运动") },
-                    shape = RoundedCornerShape(18.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
-                        cursorColor = MaterialTheme.colorScheme.primary
-                    ),
-                    supportingText = {
-                        Text(
-                            "${cleanName.length}/60",
-                            modifier = Modifier.fillMaxWidth(),
-                            textAlign = TextAlign.End
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (cleanName.isNotEmpty()) onSave(cleanName) })
-                )
-                Spacer(Modifier.height(4.dp))
-                Text("一次点击只记录一次发生。", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(cleanName) },
+        tonalElevation = 0.dp,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outlineVariant) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                .padding(horizontal = 20.dp)
+                .padding(top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(60) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("事件名称") },
+                placeholder = { Text("例如：喝水、运动") },
+                shape = BoardShapes.Control,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    focusedLabelColor = MaterialTheme.colorScheme.primary,
+                    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    cursorColor = MaterialTheme.colorScheme.primary
+                ),
+                supportingText = {
+                    Text(
+                        "${cleanName.length}/60",
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.End
+                    )
+                },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (cleanName.isNotEmpty()) onSave(cleanName) })
+            )
+            Text(
+                "每次点击只记录一条发生记录。",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+            BoardPrimaryButton(
+                text = confirmLabel,
+                onClick = { if (cleanName.isNotEmpty()) onSave(cleanName) },
                 enabled = cleanName.isNotEmpty(),
-                shape = RoundedCornerShape(16.dp)
-            ) { Text(confirmLabel) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
-    )
+                modifier = Modifier.fillMaxWidth(),
+                height = 50.dp
+            )
+        }
+    }
 }
 
 private fun lastActivityLabel(timestamp: Long?): String {
@@ -779,4 +1323,3 @@ private fun lastActivityLabel(timestamp: Long?): String {
         else -> date.format(DateTimeFormatter.ofPattern("M月d日", Locale.CHINA))
     }
 }
-

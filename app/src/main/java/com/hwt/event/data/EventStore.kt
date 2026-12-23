@@ -160,6 +160,20 @@ class EventStore(context: Context) : SQLiteOpenHelper(
         return id
     }
 
+    /** Occurs per local day (YYYY-MM-DD) since the given date, used by the overview chart. */
+    fun getDailyCounts(sinceDate: String): Map<String, Int> {
+        val result = mutableMapOf<String, Int>()
+        readableDatabase.rawQuery(
+            "SELECT local_date, COUNT(*) FROM occurrences WHERE local_date >= ? GROUP BY local_date",
+            arrayOf(sinceDate)
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result[cursor.getString(0)] = cursor.getInt(1)
+            }
+        }
+        return result
+    }
+
     fun getOccurrences(eventId: String): List<Occurrence> {
         val result = mutableListOf<Occurrence>()
         readableDatabase.query(

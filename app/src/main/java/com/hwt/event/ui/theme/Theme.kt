@@ -1,138 +1,137 @@
 package com.hwt.event.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 
+internal object EventElevation {
+    val button = 0.dp
+    val buttonPressed = 0.dp
+    val surface = 1.dp
+    val surfacePressed = 2.dp
+    val dialog = 12.dp
+    val toast = 4.dp
+    val floatingButton = 4.dp
+    val floatingButtonPressed = 6.dp
+}
+
+/**
+ * Accent choices shown as swatches in Settings, using the BoardUI palette dots
+ * (blue, purple, pink, red, orange, green, teal). Preference values of the
+ * original "green"/"blue" options are kept so existing installs migrate cleanly.
+ */
 enum class EventPalette(val label: String, val preferenceValue: String, val previewColor: Color) {
-    GREEN("绿色", "green", EventGreen),
-    BLUE("蓝色", "blue", Color(0xFF315F9E));
+    BLUE("蓝", "blue", BoardUi.Blue),
+    PURPLE("紫", "purple", BoardUi.Purple),
+    PINK("粉", "pink", BoardUi.Pink),
+    RED("红", "red", BoardUi.Red),
+    ORANGE("橙", "orange", BoardUi.Orange),
+    GREEN("绿", "green", BoardUi.Green),
+    TEAL("青", "teal", BoardUi.Teal);
 
     companion object {
         fun fromPreference(value: String?): EventPalette =
-            entries.firstOrNull { it.preferenceValue == value } ?: GREEN
+            entries.firstOrNull { it.preferenceValue == value } ?: BLUE
     }
 }
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF9BCDB8),
-    onPrimary = Color(0xFF0C382F),
-    primaryContainer = Color(0xFF174D41),
-    onPrimaryContainer = Color(0xFFD3F0E3),
-    secondary = Color(0xFFB4CFC2),
-    onSecondary = Color(0xFF243A31),
-    secondaryContainer = Color(0xFF25443A),
-    onSecondaryContainer = Color(0xFFD3F0E3),
-    tertiary = Color(0xFFE3B780),
-    tertiaryContainer = Color(0xFF543D24),
-    onTertiaryContainer = Color(0xFFF5DFBF),
-    background = Color(0xFF101915),
-    onBackground = Color(0xFFE2E9E3),
-    surface = Color(0xFF151F1A),
-    onSurface = Color(0xFFE2E9E3),
-    surfaceVariant = Color(0xFF26342D),
-    onSurfaceVariant = Color(0xFFBECCC3),
-    outline = Color(0xFF87968D),
-    outlineVariant = Color(0xFF43534A),
-    surfaceTint = Color(0xFF9BCDB8),
-    inversePrimary = Color(0xFF245B4F)
-)
+/** Picks black or white text for a solid accent fill. */
+internal fun Color.contrastInk(): Color = if (luminance() > 0.42f) BoardUi.Ink else Color.White
 
-private val GreenLightColorScheme = lightColorScheme(
-    primary = EventGreen,
-    onPrimary = Color.White,
-    primaryContainer = EventMint,
-    onPrimaryContainer = EventGreenDeep,
-    secondary = Color(0xFF55756A),
+private fun boardLightScheme(accent: Color): ColorScheme = lightColorScheme(
+    primary = accent,
+    onPrimary = accent.contrastInk(),
+    primaryContainer = lerp(Color.White, accent, 0.14f),
+    onPrimaryContainer = lerp(accent, Color.Black, 0.36f),
+    inversePrimary = lerp(accent, Color.White, 0.45f),
+    secondary = Color(0xFF5F6368),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE2EEE7),
-    onSecondaryContainer = EventGreenDeep,
-    tertiary = EventAmber,
-    tertiaryContainer = Color(0xFFF6E8D9),
-    onTertiaryContainer = Color(0xFF5B3517),
-    background = EventCanvas,
-    onBackground = EventInk,
-    surface = Color(0xFFFCFDFB),
-    onSurface = EventInk,
-    surfaceVariant = Color(0xFFE7EEE9),
-    onSurfaceVariant = EventMuted,
-    outline = Color(0xFF7B8B82),
-    outlineVariant = Color(0xFFD5E1D9),
-    surfaceTint = EventGreen,
-    inversePrimary = Color(0xFFA9D9C2)
+    secondaryContainer = BoardUi.Paper,
+    onSecondaryContainer = Color(0xFF1A1A1A),
+    tertiary = BoardUi.Purple,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFF0EDFF),
+    onTertiaryContainer = Color(0xFF3B2A9E),
+    background = BoardUi.White,
+    onBackground = BoardUi.Ink,
+    surface = BoardUi.White,
+    onSurface = BoardUi.Ink,
+    surfaceVariant = BoardUi.Paper,
+    onSurfaceVariant = BoardUi.InkSecondary,
+    surfaceTint = accent,
+    surfaceBright = Color.White,
+    surfaceDim = Color(0xFFF0F0F0),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFFCFCFC),
+    surfaceContainer = Color(0xFFF9F9F9),
+    surfaceContainerHigh = Color(0xFFF7F7F7),
+    surfaceContainerHighest = Color(0xFFF2F2F2),
+    inverseSurface = Color(0xFF1A1A1A),
+    inverseOnSurface = Color(0xFFF5F5F5),
+    outline = Color(0xFFB5B5B5),
+    outlineVariant = BoardUi.Hairline,
+    scrim = Color(0xFF000000),
+    error = BoardUi.Error,
+    onError = Color.White,
+    errorContainer = Color(0xFFFDECEC),
+    onErrorContainer = Color(0xFF9B1C22)
 )
 
-private val BlueDarkColorScheme = darkColorScheme(
-    primary = Color(0xFFA8C7FA),
-    onPrimary = Color(0xFF102F55),
-    primaryContainer = Color(0xFF24486F),
-    onPrimaryContainer = Color(0xFFD8E6FF),
-    secondary = Color(0xFFB9C9E1),
-    onSecondary = Color(0xFF26384E),
-    secondaryContainer = Color(0xFF354A62),
-    onSecondaryContainer = Color(0xFFDCE6F4),
-    tertiary = Color(0xFFE3B780),
-    tertiaryContainer = Color(0xFF543D24),
-    onTertiaryContainer = Color(0xFFF5DFBF),
-    background = Color(0xFF101820),
-    onBackground = Color(0xFFE2E9F2),
-    surface = Color(0xFF151F29),
-    onSurface = Color(0xFFE2E9F2),
-    surfaceVariant = Color(0xFF293744),
-    onSurfaceVariant = Color(0xFFBECBD9),
-    outline = Color(0xFF8796A6),
-    outlineVariant = Color(0xFF435363),
-    surfaceTint = Color(0xFFA8C7FA),
-    inversePrimary = Color(0xFF315F9E)
-)
-
-private val BlueLightColorScheme = lightColorScheme(
-    primary = Color(0xFF315F9E),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCE8FA),
-    onPrimaryContainer = Color(0xFF183D6B),
-    secondary = Color(0xFF526B89),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDEE7F2),
-    onSecondaryContainer = Color(0xFF243952),
-    tertiary = EventAmber,
-    tertiaryContainer = Color(0xFFF6E8D9),
-    onTertiaryContainer = Color(0xFF5B3517),
-    background = Color(0xFFF4F7FB),
-    onBackground = Color(0xFF172331),
-    surface = Color(0xFFFCFDFE),
-    onSurface = Color(0xFF172331),
-    surfaceVariant = Color(0xFFE8EDF4),
-    onSurfaceVariant = Color(0xFF657587),
-    outline = Color(0xFF7C8999),
-    outlineVariant = Color(0xFFD6DEE8),
-    surfaceTint = Color(0xFF315F9E),
-    inversePrimary = Color(0xFFB6CFF7)
+private fun boardDarkScheme(accent: Color): ColorScheme = darkColorScheme(
+    primary = lerp(accent, Color.White, 0.22f),
+    onPrimary = lerp(accent, Color.Black, 0.84f),
+    primaryContainer = lerp(BoardUi.NightSurface, accent, 0.30f),
+    onPrimaryContainer = lerp(accent, Color.White, 0.74f),
+    inversePrimary = accent,
+    secondary = Color(0xFFB5B5B5),
+    onSecondary = Color(0xFF1A1A1A),
+    secondaryContainer = Color(0xFF242424),
+    onSecondaryContainer = Color(0xFFEDEDED),
+    tertiary = Color(0xFFB9A8FF),
+    onTertiary = Color(0xFF21165C),
+    tertiaryContainer = Color(0xFF34286B),
+    onTertiaryContainer = Color(0xFFE4DDFF),
+    background = BoardUi.Night,
+    onBackground = BoardUi.NightInk,
+    surface = BoardUi.NightSurface,
+    onSurface = BoardUi.NightInk,
+    surfaceVariant = BoardUi.NightPanel,
+    onSurfaceVariant = BoardUi.NightInkSecondary,
+    surfaceTint = accent,
+    surfaceBright = Color(0xFF222222),
+    surfaceDim = BoardUi.Night,
+    surfaceContainerLowest = Color(0xFF080808),
+    surfaceContainerLow = Color(0xFF101010),
+    surfaceContainer = Color(0xFF161616),
+    surfaceContainerHigh = Color(0xFF1C1C1C),
+    surfaceContainerHighest = Color(0xFF232323),
+    inverseSurface = Color(0xFFF5F5F5),
+    inverseOnSurface = Color(0xFF1A1A1A),
+    outline = Color(0xFF5E5E5E),
+    outlineVariant = BoardUi.NightHairline,
+    scrim = Color(0xFF000000),
+    error = BoardUi.ErrorDark,
+    onError = Color(0xFF3B0A0D),
+    errorContainer = Color(0xFF4A1518),
+    onErrorContainer = Color(0xFFFFD6D8)
 )
 
 @Composable
 fun EventTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false,
-    palette: EventPalette = EventPalette.GREEN,
+    palette: EventPalette = EventPalette.BLUE,
     content: @Composable () -> Unit
 ) {
-    val context = LocalContext.current
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        palette == EventPalette.BLUE && darkTheme -> BlueDarkColorScheme
-        palette == EventPalette.BLUE -> BlueLightColorScheme
-        darkTheme -> DarkColorScheme
-        else -> GreenLightColorScheme
+    val colorScheme = remember(palette, darkTheme) {
+        if (darkTheme) boardDarkScheme(palette.previewColor) else boardLightScheme(palette.previewColor)
     }
     MaterialTheme(
         colorScheme = colorScheme,

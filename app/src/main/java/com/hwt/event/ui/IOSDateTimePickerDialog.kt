@@ -27,8 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -106,9 +104,9 @@ internal fun IOSDateTimePickerDialog(
                 .padding(horizontal = 18.dp)
                 .widthIn(max = 440.dp)
                 .heightIn(max = 760.dp),
-            shape = RoundedCornerShape(30.dp),
+            shape = RoundedCornerShape(26.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
+            tonalElevation = 0.dp,
             shadowElevation = 12.dp
         ) {
             Column(
@@ -138,7 +136,7 @@ internal fun IOSDateTimePickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 18.dp),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
@@ -163,12 +161,13 @@ internal fun IOSDateTimePickerDialog(
                         .padding(top = 12.dp, bottom = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    BoardChevronButton(
+                        label = "‹",
+                        contentDescription = "上个月",
+                        enabled = true,
                         onClick = { visibleMonth = visibleMonth.minusMonths(1) },
-                        modifier = Modifier.semantics { contentDescription = "上个月" }
-                    ) {
-                        Text("‹", fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
-                    }
+                        size = 36.dp
+                    )
                     Text(
                         text = visibleMonth.format(PickerMonthFormatter),
                         modifier = Modifier.weight(1f),
@@ -181,25 +180,18 @@ internal fun IOSDateTimePickerDialog(
                             selectedDate = today
                             visibleMonth = currentMonth
                         },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.heightIn(min = 36.dp)
                     ) {
-                        Text("今天")
+                        Text("今天", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
                     }
-                    IconButton(
-                        onClick = { visibleMonth = visibleMonth.plusMonths(1) },
+                    BoardChevronButton(
+                        label = "›",
+                        contentDescription = "下个月",
                         enabled = visibleMonth < currentMonth,
-                        modifier = Modifier.semantics { contentDescription = "下个月" }
-                    ) {
-                        Text(
-                            "›",
-                            fontSize = 28.sp,
-                            color = if (visibleMonth < currentMonth) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                            }
-                        )
-                    }
+                        onClick = { visibleMonth = visibleMonth.plusMonths(1) },
+                        size = 36.dp
+                    )
                 }
 
                 Row(
@@ -284,21 +276,19 @@ internal fun IOSDateTimePickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
+                    BoardSecondaryButton(
+                        text = "取消",
                         onClick = onDismissRequest,
-                        modifier = Modifier.weight(1f).height(50.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text("取消")
-                    }
-                    Button(
+                        modifier = Modifier.weight(1f),
+                        height = 48.dp
+                    )
+                    BoardPrimaryButton(
+                        text = "保存",
                         onClick = { candidateMillis?.let(onConfirm) },
                         enabled = candidateMillis != null && !isFutureTime,
-                        modifier = Modifier.weight(1f).height(50.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Text("保存")
-                    }
+                        modifier = Modifier.weight(1f),
+                        height = 48.dp
+                    )
                 }
             }
         }
@@ -334,19 +324,19 @@ private fun PickerCalendarGrid(
                         val isSelected = date == selectedDate
                         val isToday = date == today
                         val isEnabled = !date.isAfter(today)
-                        val shape = CircleShape
+                        val shape = RoundedCornerShape(10.dp)
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(42.dp)
-                                .padding(1.dp)
+                                .height(40.dp)
+                                .padding(1.5.dp)
                                 .clip(shape)
                                 .background(
                                     if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
                                 )
                                 .then(
                                     if (isToday && !isSelected) {
-                                        Modifier.border(1.dp, MaterialTheme.colorScheme.primary, shape)
+                                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
                                     } else {
                                         Modifier
                                     }
@@ -367,7 +357,7 @@ private fun PickerCalendarGrid(
                             )
                         }
                     } else {
-                        Spacer(Modifier.weight(1f).height(42.dp))
+                        Spacer(Modifier.weight(1f).height(40.dp))
                     }
                 }
             }
@@ -385,8 +375,9 @@ private fun TimeNumberField(
     Box(
         modifier = Modifier
             .size(width = 58.dp, height = 54.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
             .semantics { contentDescription = accessibilityLabel },
         contentAlignment = Alignment.Center
     ) {
