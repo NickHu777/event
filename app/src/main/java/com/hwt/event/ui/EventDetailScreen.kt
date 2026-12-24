@@ -9,11 +9,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -262,20 +266,63 @@ fun EventDetailScreen(
                             enabled = true,
                             onClick = { movePeriod(-1) }
                         )
+                        val offCurrent = periodStart < currentPeriodStart
                         Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(BoardShapes.Control)
+                                .then(
+                                    if (offCurrent) {
+                                        Modifier.clickable(role = Role.Button) {
+                                            anchorDate = LocalDate.now()
+                                            selectedDate = null
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .semantics {
+                                    if (offCurrent) contentDescription = "回到$currentPeriodName"
+                                }
+                                .padding(vertical = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Text(
                                 text = periodLabel,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            Text(
-                                text = "${periodOccurrences.size} 次",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                            Row(
+                                modifier = Modifier.height(20.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "${periodOccurrences.size} 次",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                AnimatedVisibility(
+                                    visible = offCurrent,
+                                    enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.85f),
+                                    exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.85f)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ) {
+                                        Text(
+                                            text = "回到$currentPeriodName",
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
                         }
                         BoardChevronButton(
                             label = "›",
@@ -287,34 +334,6 @@ fun EventDetailScreen(
                             enabled = periodStart < currentPeriodStart,
                             onClick = { movePeriod(1) }
                         )
-                    }
-                    AnimatedVisibility(
-                        visible = periodStart < currentPeriodStart,
-                        enter = fadeIn(tween(180)) + expandVertically(tween(180)),
-                        exit = fadeOut(tween(120)) + shrinkVertically(tween(160))
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Surface(
-                                onClick = {
-                                    anchorDate = LocalDate.now()
-                                    selectedDate = null
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.semantics { contentDescription = "回到$currentPeriodName" }
-                            ) {
-                                Text(
-                                    text = "回到$currentPeriodName",
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
                     }
                     Spacer(Modifier.height(8.dp))
                     AnimatedContent(
@@ -395,7 +414,7 @@ fun EventDetailScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            text = if (selectedDate == null) "发生记录" else "当天记录",
+                            text = if (selectedDate == null) "历史记录" else "当天记录",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -407,11 +426,11 @@ fun EventDetailScreen(
                     }
                     Spacer(Modifier.width(8.dp))
                     BoardSecondaryButton(
-                        text = if (selectedDate == null) "选日期" else "清除筛选",
+                        text = if (selectedDate == null) "筛选" else "清除筛选",
                         leadingIcon = if (selectedDate == null) Icons.Default.DateRange else null,
                         height = 44.dp,
                         modifier = Modifier.semantics {
-                            contentDescription = if (selectedDate == null) "按日期筛选记录" else "清除日期筛选"
+                            contentDescription = if (selectedDate == null) "筛选记录" else "清除日期筛选"
                         },
                         onClick = {
                             if (selectedDate == null) {
@@ -522,7 +541,7 @@ fun EventDetailScreen(
 
     if (showDateFilterPicker) {
         BoardDatePickerDialog(
-            title = "选择筛选日期",
+            title = "筛选日期",
             initialDate = selectedDate ?: LocalDate.now(),
             onDismissRequest = { showDateFilterPicker = false },
             onConfirm = { picked ->

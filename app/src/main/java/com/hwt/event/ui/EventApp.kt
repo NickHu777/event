@@ -125,7 +125,6 @@ import com.hwt.event.data.EventItem
 import com.hwt.event.data.EventStore
 import com.hwt.event.data.UpdateClient
 import com.hwt.event.data.UpdateInfo
-import com.hwt.event.ui.theme.BoardUi
 import com.hwt.event.ui.theme.EventPalette
 import com.hwt.event.ui.theme.EventThemeMode
 import com.hwt.event.ui.theme.contrastInk
@@ -159,9 +158,6 @@ fun EventApp(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var events by remember { mutableStateOf(store.getEvents()) }
-    var dayCounts by remember {
-        mutableStateOf(store.getDailyCounts(LocalDate.now().minusDays(365).toString()))
-    }
     var recordFeedback by remember { mutableStateOf<RecordFeedback?>(null) }
     var recordUndoJob by remember { mutableStateOf<Job?>(null) }
     var refreshVersion by remember { mutableIntStateOf(0) }
@@ -188,7 +184,6 @@ fun EventApp(
 
     fun refresh() {
         events = store.getEvents()
-        dayCounts = store.getDailyCounts(LocalDate.now().minusDays(365).toString())
         refreshVersion++
     }
 
@@ -407,8 +402,6 @@ fun EventApp(
             ) { targetScreen ->
                 when {
                     targetScreen == "settings" -> SettingsScreen(
-                        eventCount = events.size,
-                        occurrenceCount = events.sumOf { it.totalCount },
                         selectedPalette = selectedPalette,
                         onPaletteChange = onPaletteChange,
                         themeMode = themeMode,
@@ -467,7 +460,6 @@ fun EventApp(
 
                     else -> HomeScreen(
                         events = sortedEvents,
-                        dayCounts = dayCounts,
                         listState = homeListState,
                         onCreateEvent = { showCreateEvent = true },
                         onOpenEvent = { selectedEventId = it.id },
@@ -517,9 +509,9 @@ fun EventApp(
         EventDeleteDialog(
             title = "删除“${event.name}”？",
             message = if (event.totalCount > 0) {
-                "这会同时删除 ${event.totalCount} 条发生记录，且无法撤销。"
+            "这会同时删除 ${event.totalCount} 条记录，且无法撤销。"
             } else {
-                "这个事件还没有发生记录。删除后无法撤销。"
+            "这个事件还没有记录。删除后无法撤销。"
             },
             onDismissRequest = { deleteEvent = null },
             onConfirm = {
@@ -666,7 +658,6 @@ private data class RecordFeedback(val entries: List<UndoableRecord>)
 @Composable
 private fun HomeScreen(
     events: List<EventItem>,
-    dayCounts: Map<String, Int>,
     listState: LazyListState,
     onCreateEvent: () -> Unit,
     onOpenEvent: (EventItem) -> Unit,
@@ -687,28 +678,6 @@ private fun HomeScreen(
         if (listState.isScrollInProgress) closeOpenRow()
     }
     val today = LocalDate.now()
-    val lastSevenDays = remember(today) { (6 downTo 0).map { offset -> today.minusDays(offset.toLong()) } }
-    val weekCounts = remember(lastSevenDays, dayCounts) { lastSevenDays.map { dayCounts[it.toString()] ?: 0 } }
-    val weekTotal = weekCounts.sum()
-    val todayCount = weekCounts.lastOrNull() ?: 0
-    val streak = remember(dayCounts, today) {
-        var cursor = if ((dayCounts[today.toString()] ?: 0) > 0) today else today.minusDays(1)
-        var days = 0
-        while ((dayCounts[cursor.toString()] ?: 0) > 0 && days < 366) {
-            days++
-            cursor = cursor.minusDays(1)
-        }
-        days
-    }
-    val barLabels = remember(lastSevenDays) {
-        val weekdayNames = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
-        lastSevenDays.map { weekdayNames[it.dayOfWeek.value - 1] }
-    }
-    val weekRangeLabel = remember(lastSevenDays) {
-        val first = lastSevenDays.first()
-        val last = lastSevenDays.last()
-        "${first.monthValue}/${first.dayOfMonth} – ${last.monthValue}/${last.dayOfMonth}"
-    }
     val todayLabel = remember(today) { today.format(DateTimeFormatter.ofPattern("M月d日 EEE", Locale.CHINA)) }
 
     Box(Modifier.fillMaxSize()) {
@@ -761,84 +730,6 @@ private fun HomeScreen(
                         EmptyEventsPanel(onCreateEvent = onCreateEvent)
                     }
                 } else {
-                    item(key = "overview") {
-                        Column(
-                            modifier = Modifier.animateItem(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            BoardSectionHeader(title = "概览")
-                            BoardPanel(contentPadding = PaddingValues(16.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "近 7 天记录",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    BoardBadge(
-                                        text = weekRangeLabel,
-                                        containerColor = MaterialTheme.colorScheme.surface,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier.padding(top = 6.dp),
-                                    verticalAlignment = Alignment.Bottom
-                                ) {
-                                    AnimatedMetric(
-                                        value = weekTotal.toString(),
-                                        style = MaterialTheme.typography.displayMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        text = "次",
-                                        modifier = Modifier.padding(bottom = 5.dp),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(Modifier.height(14.dp))
-                                WeeklyBarChart(
-                                    values = weekCounts,
-                                    labels = barLabels,
-                                    highlightIndex = weekCounts.lastIndex
-                                )
-                            }
-                            BoardPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    StatColumn(
-                                        dotColor = BoardUi.Blue,
-                                        label = "今日",
-                                        value = todayCount.toString(),
-                                        unit = "次",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    StatColumn(
-                                        dotColor = BoardUi.Purple,
-                                        label = "本周",
-                                        value = weekTotal.toString(),
-                                        unit = "次",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    StatColumn(
-                                        dotColor = BoardUi.Green,
-                                        label = "连续",
-                                        value = streak.toString(),
-                                        unit = "天",
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    }
                     if (pinnedEvents.isNotEmpty()) {
                         item(key = "pinned-header") {
                             BoardSectionHeader(
@@ -1293,8 +1184,6 @@ private fun EventRow(
 
 @Composable
 private fun SettingsScreen(
-    eventCount: Int,
-    occurrenceCount: Int,
     selectedPalette: EventPalette,
     onPaletteChange: (EventPalette) -> Unit,
     themeMode: EventThemeMode,
@@ -1333,26 +1222,6 @@ private fun SettingsScreen(
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.SemiBold
                 )
-            }
-        }
-        item(key = "stats") {
-            BoardPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatColumn(
-                        dotColor = BoardUi.Blue,
-                        label = "事件",
-                        value = eventCount.toString(),
-                        unit = "个",
-                        modifier = Modifier.weight(1f)
-                    )
-                    StatColumn(
-                        dotColor = BoardUi.Purple,
-                        label = "记录",
-                        value = occurrenceCount.toString(),
-                        unit = "条",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
         }
         item(key = "appearance") {

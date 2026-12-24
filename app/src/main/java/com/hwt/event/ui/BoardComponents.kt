@@ -23,17 +23,14 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,12 +45,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,7 +63,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -78,15 +71,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.hwt.event.ui.theme.BoardUi
-import kotlinx.coroutines.delay
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** BoardUI geometry: 20dp cards, 18dp soft panels, 12dp controls, 10dp tabs. */
 internal object BoardShapes {
@@ -587,185 +575,6 @@ internal fun BoardSegmentedTabs(
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1
                 )
-            }
-        }
-    }
-}
-
-/** Dot + muted label + bold metric, the “活动” style column from BoardUI. */
-@Composable
-internal fun StatColumn(
-    dotColor: Color,
-    label: String,
-    value: String,
-    unit: String,
-    modifier: Modifier = Modifier
-) {
-    Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
-        Row(
-            modifier = Modifier.padding(top = 8.dp),
-            verticalAlignment = Alignment.Bottom
-        ) {
-            AnimatedMetric(
-                value = value,
-                style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = (-0.4).sp),
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(Modifier.width(3.dp))
-            Text(
-                text = unit,
-                modifier = Modifier.padding(bottom = 3.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-/**
- * Rounded bar chart with gray tracks and teal bars, like BoardUI's steps card.
- * Tapping a column shows an anchored value bubble that shifts to stay inside the
- * chart bounds (the floating-ui placement idea), with the today column highlighted.
- */
-@Composable
-internal fun WeeklyBarChart(
-    values: List<Int>,
-    labels: List<String>,
-    modifier: Modifier = Modifier,
-    barColor: Color = BoardUi.TealBright,
-    highlightIndex: Int = labels.lastIndex
-) {
-    val maxValue = values.maxOrNull() ?: 0
-    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
-    val density = LocalDensity.current
-    val plotHeight = 96.dp
-    val columnGap = 6.dp
-    var selectedIndex by remember { mutableStateOf<Int?>(null) }
-    var tooltipSize by remember { mutableStateOf(IntSize.Zero) }
-    LaunchedEffect(selectedIndex) {
-        if (selectedIndex != null) {
-            delay(3500)
-            selectedIndex = null
-        }
-    }
-    fun fractionOf(value: Int): Float = when {
-        maxValue <= 0 || value <= 0 -> 0f
-        else -> (value.toFloat() / maxValue).coerceIn(0.14f, 1f)
-    }
-
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val count = values.size.coerceAtLeast(1)
-        val gapPx = with(density) { columnGap.toPx() }
-        val totalWidthPx = with(density) { maxWidth.toPx() }
-        val columnWidthPx = (totalWidthPx - gapPx * (count - 1)) / count
-        val plotHeightPx = with(density) { plotHeight.toPx() }
-        val tooltipGapPx = with(density) { 8.dp.toPx() }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(columnGap)
-        ) {
-            values.forEachIndexed { index, value ->
-                val fraction = fractionOf(value)
-                val label = labels.getOrNull(index).orEmpty()
-                val isSelected = selectedIndex == index
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(role = Role.Button) {
-                            selectedIndex = if (selectedIndex == index) null else index
-                        }
-                        .semantics(mergeDescendants = true) { contentDescription = "$label $value 次" },
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(plotHeight),
-                        contentAlignment = Alignment.BottomCenter
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(trackColor)
-                        )
-                        if (fraction > 0f) {
-                            val animated by animateFloatAsState(
-                                targetValue = fraction,
-                                animationSpec = tween(420),
-                                label = "bar-height"
-                            )
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(animated)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(barColor)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = when {
-                            isSelected -> MaterialTheme.colorScheme.primary
-                            index == highlightIndex -> MaterialTheme.colorScheme.onSurface
-                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        fontWeight = if (isSelected || index == highlightIndex) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-
-        selectedIndex?.let { index ->
-            if (index in values.indices) {
-                val value = values[index]
-                val label = labels.getOrNull(index).orEmpty()
-                val centerX = index * (columnWidthPx + gapPx) + columnWidthPx / 2f
-                val barTop = plotHeightPx * (1f - fractionOf(value))
-                val maxX = (totalWidthPx - tooltipSize.width).coerceAtLeast(0f)
-                val x = (centerX - tooltipSize.width / 2f).coerceIn(0f, maxX)
-                val y = (barTop - tooltipSize.height - tooltipGapPx).coerceAtLeast(0f)
-                Surface(
-                    modifier = Modifier
-                        .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                        .onSizeChanged { tooltipSize = it }
-                        .semantics { contentDescription = "$label · $value 次" },
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.inverseSurface,
-                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    shadowElevation = 4.dp
-                ) {
-                    Text(
-                        text = "$label · $value 次",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1
-                    )
-                }
             }
         }
     }

@@ -294,17 +294,35 @@ internal fun BoardDatePickerDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 22.dp, vertical = 18.dp)
             ) {
-                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    TextButton(
+                        onClick = {
+                            selectedDate = today
+                            visibleMonth = currentMonth
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.heightIn(min = 40.dp)
+                    ) {
+                        Text("今天", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                    }
+                }
                 PickerMonthHeader(
                     visibleMonth = visibleMonth,
                     currentMonth = currentMonth,
                     modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+                    showToday = false,
                     onPrevious = { showPreviousMonth() },
                     onNext = { showNextMonth() },
-                    onToday = {
-                        selectedDate = today
-                        visibleMonth = currentMonth
-                    }
+                    onToday = {}
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -355,7 +373,7 @@ internal fun BoardDatePickerDialog(
                         height = 48.dp
                     )
                     BoardPrimaryButton(
-                        text = "查看当天",
+                        text = "查看",
                         onClick = { onConfirm(selectedDate) },
                         modifier = Modifier.weight(1f),
                         height = 48.dp
@@ -385,7 +403,8 @@ private fun PickerMonthHeader(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onToday: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showToday: Boolean = true
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -405,12 +424,14 @@ private fun PickerMonthHeader(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold
         )
-        TextButton(
-            onClick = onToday,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            modifier = Modifier.heightIn(min = 40.dp)
-        ) {
-            Text("今天", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+        if (showToday) {
+            TextButton(
+                onClick = onToday,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.heightIn(min = 40.dp)
+            ) {
+                Text("今天", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+            }
         }
         BoardChevronButton(
             label = "›",

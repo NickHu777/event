@@ -14,10 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,12 +46,8 @@ internal enum class HeatmapPeriod(val label: String) {
     YEAR("年")
 }
 
-private val WeekdayLabels = listOf("Mon", "", "Wed", "", "Fri", "", "")
 private val WeekdayNamesChinese = listOf("一", "二", "三", "四", "五", "六", "日")
 private val WeekdayNamesForWeekView = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")
-private val CellSize = 5.dp
-private val CellGap = 1.dp
-private val WeekdayLabelWidth = 24.dp
 private val SmallCellShape = RoundedCornerShape(1.5.dp)
 private val MonthCellShape = RoundedCornerShape(10.dp)
 
@@ -125,6 +118,11 @@ internal fun ContributionHeatmap(
     }
 }
 
+/**
+ * Mobile-friendly year overview: twelve mini month calendars in a 3×4 grid instead
+ * of GitHub's 53-week strip, so each day cell is roughly 13dp instead of 5dp and
+ * still aligned to real weekdays. Tapping a day behaves exactly like month view.
+ */
 @Composable
 private fun YearHeatmap(
     year: Int,
@@ -133,90 +131,132 @@ private fun YearHeatmap(
     palette: List<Color>,
     onDayClick: (LocalDate) -> Unit
 ) {
-    val firstDay = remember(year) { LocalDate.of(year, 1, 1) }
-    val dayOffset = firstDay.dayOfWeek.value - 1
-    val dayCount = firstDay.lengthOfYear()
-    val weekCount = (dayOffset + dayCount + 6) / 7
-    val monthLabels = remember(year, dayOffset) {
-        (1..12).associate { month ->
-            val monthStart = LocalDate.of(year, month, 1)
-            ((dayOffset + monthStart.dayOfYear - 1) / 7) to "${month}月"
-        }
-    }
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA) }
     val today = remember { LocalDate.now() }
-
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            Spacer(Modifier.width(WeekdayLabelWidth))
-            Row(horizontalArrangement = Arrangement.spacedBy(CellGap)) {
-                repeat(weekCount) { week ->
-                    Box(
-                        modifier = Modifier.width(CellSize).height(16.dp),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        monthLabels[week]?.let { month ->
-                            Text(
-                                text = month,
-                                modifier = Modifier.requiredWidth(25.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 8.sp,
-                                lineHeight = 10.sp,
-                                maxLines = 1
-                            )
-                        }
+    val dateFormatter = remember { DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            repeat(3) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    WeekdayNamesChinese.forEach { weekday ->
+                        Text(
+                            text = weekday,
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
                     }
                 }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Top) {
-            Column(modifier = Modifier.width(WeekdayLabelWidth), verticalArrangement = Arrangement.spacedBy(CellGap)) {
-                repeat(7) { weekday ->
-                    Box(
-                        Modifier.size(width = WeekdayLabelWidth, height = CellSize),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        WeekdayLabels[weekday].takeIf(String::isNotEmpty)?.let { label ->
-                            Text(
-                                text = label,
-                                modifier = Modifier.requiredWidth(22.dp).requiredHeight(9.dp).offset(y = (-2).dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 7.sp,
-                                lineHeight = 9.sp,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(CellGap)) {
-                repeat(weekCount) { week ->
-                    Column(verticalArrangement = Arrangement.spacedBy(CellGap)) {
-                        repeat(7) { weekday ->
-                            val dayIndex = week * 7 + weekday - dayOffset
-                            if (dayIndex in 0 until dayCount) {
-                                val date = firstDay.plusDays(dayIndex.toLong())
-                                val count = dayCounts[date.toString()] ?: 0
-                                HeatmapDayCell(
-                                    count = count,
-                                    label = null,
-                                    description = "${date.format(dateFormatter)}，$count 次",
-                                    isSelected = date == selectedDate,
-                                    palette = palette,
-                                    onClick = { onDayClick(date) },
-                                    modifier = Modifier.size(CellSize),
-                                    smallCell = true,
-                                    enabled = !date.isAfter(today)
-                                )
-                            } else {
-                                Spacer(Modifier.size(CellSize))
-                            }
-                        }
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            repeat(4) { rowIndex ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    repeat(3) { columnIndex ->
+                        val month = rowIndex * 3 + columnIndex + 1
+                        MiniMonthHeatmap(
+                            year = year,
+                            month = month,
+                            dayCounts = dayCounts,
+                            selectedDate = selectedDate,
+                            palette = palette,
+                            today = today,
+                            dateFormatter = dateFormatter,
+                            onDayClick = onDayClick,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
         }
         HeatmapLegend(palette)
+    }
+}
+
+@Composable
+private fun MiniMonthHeatmap(
+    year: Int,
+    month: Int,
+    dayCounts: Map<String, Int>,
+    selectedDate: LocalDate?,
+    palette: List<Color>,
+    today: LocalDate,
+    dateFormatter: DateTimeFormatter,
+    onDayClick: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val monthStart = remember(year, month) { LocalDate.of(year, month, 1) }
+    val leadingDays = monthStart.dayOfWeek.value - 1
+    val dayCount = monthStart.lengthOfMonth()
+    val monthTotal = remember(dayCounts, year, month) {
+        (1..dayCount).sumOf { day -> dayCounts[LocalDate.of(year, month, day).toString()] ?: 0 }
+    }
+    val miniCellShape = RoundedCornerShape(3.5.dp)
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${month}月",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+            if (monthTotal > 0) {
+                Text(
+                    text = "$monthTotal 次",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 9.sp,
+                    lineHeight = 11.sp,
+                    maxLines = 1
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        repeat(6) { week ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = if (week == 5) 0.dp else 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                repeat(7) { weekday ->
+                    val day = week * 7 + weekday - leadingDays + 1
+                    if (day in 1..dayCount) {
+                        val date = monthStart.withDayOfMonth(day)
+                        val count = dayCounts[date.toString()] ?: 0
+                        HeatmapDayCell(
+                            count = count,
+                            label = null,
+                            description = "${date.format(dateFormatter)}，$count 次",
+                            isSelected = date == selectedDate,
+                            palette = palette,
+                            onClick = { onDayClick(date) },
+                            modifier = Modifier.weight(1f).aspectRatio(1f),
+                            smallCell = false,
+                            cellShape = miniCellShape,
+                            enabled = !date.isAfter(today)
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f).aspectRatio(1f))
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -338,6 +378,7 @@ private fun HeatmapDayCell(
     onClick: () -> Unit,
     modifier: Modifier,
     smallCell: Boolean,
+    cellShape: RoundedCornerShape? = null,
     enabled: Boolean = true
 ) {
     val level = count.coerceIn(0, palette.lastIndex)
@@ -351,9 +392,13 @@ private fun HeatmapDayCell(
         backgroundColor.luminance() > 0.25f -> Color(0xFF0A0A0A)
         else -> Color.White
     }
-    val shape = if (smallCell) SmallCellShape else MonthCellShape
+    val shape = cellShape ?: if (smallCell) SmallCellShape else MonthCellShape
     val borderColor = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent
-    val borderWidth = if (isSelected) 2.dp else 0.dp
+    val borderWidth = if (isSelected) {
+        if (smallCell || cellShape != null) 1.5.dp else 2.dp
+    } else {
+        0.dp
+    }
 
     Box(
         modifier = modifier
