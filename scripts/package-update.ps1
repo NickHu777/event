@@ -4,9 +4,7 @@ param(
     [ValidatePattern('^\d+(\.\d+){1,2}$')]
     [string]$VersionName,
 
-    [string]$Changelog = '',
-
-    [string[]]$MirrorApkUrl = @()
+    [string]$Changelog = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,6 +14,9 @@ $gradleFile = Join-Path $repositoryRoot 'app\build.gradle.kts'
 $buildFile = Join-Path $repositoryRoot 'app\build\outputs\apk\debug\app-debug.apk'
 $distributionDirectory = Join-Path $repositoryRoot 'dist'
 $manifestDraftFile = Join-Path $distributionDirectory 'update.json'
+$updatesDirectory = Join-Path $repositoryRoot 'updates'
+$trackedManifestFile = Join-Path $updatesDirectory 'update.json'
+$giteeUpdatesRawBase = 'https://gitee.com/doggy-original-licensing/event/raw/main/updates'
 
 $originalGradle = [System.IO.File]::ReadAllText($gradleFile)
 $versionCodePattern = '(?m)^([ \t]*versionCode[ \t]*=[ \t]*)(\d+)([ \t]*\r?)$'
@@ -80,26 +81,28 @@ if (-not (Test-Path -LiteralPath $buildFile)) {
 }
 
 New-Item -ItemType Directory -Path $distributionDirectory -Force | Out-Null
+New-Item -ItemType Directory -Path $updatesDirectory -Force | Out-Null
 $apkFile = Join-Path $distributionDirectory "event-$VersionName.apk"
 Copy-Item -LiteralPath $buildFile -Destination $apkFile -Force
+$updatesApkFile = Join-Path $updatesDirectory "event-$VersionName.apk"
+Copy-Item -LiteralPath $apkFile -Destination $updatesApkFile -Force
 $sha256 = (Get-FileHash -LiteralPath $apkFile -Algorithm SHA256).Hash.ToLowerInvariant()
 
 $manifest = [ordered]@{
     versionCode = $nextVersionCode
     versionName = $VersionName
-    apkUrl = ''
+    apkUrl = "$giteeUpdatesRawBase/event-$VersionName.apk"
     sha256 = $sha256
     changelog = $Changelog
 }
-if ($MirrorApkUrl.Count -gt 0) {
-    $manifest['apkMirrors'] = @($MirrorApkUrl)
-}
 $manifestJson = $manifest | ConvertTo-Json -Depth 4
 [System.IO.File]::WriteAllText($manifestDraftFile, ($manifestJson + [Environment]::NewLine), $utf8WithoutBom)
+[System.IO.File]::WriteAllText($trackedManifestFile, ($manifestJson + [Environment]::NewLine), $utf8WithoutBom)
 
 Write-Host ''
 Write-Host "Built APK: $apkFile"
+Write-Host "Update APK: $updatesApkFile"
 Write-Host "Version: $VersionName (versionCode $nextVersionCode)"
 Write-Host "SHA-256: $sha256"
-Write-Host "Manifest draft: $manifestDraftFile"
-Write-Host 'Next: upload the APK as a GitHub Release attachment (and optionally a domestic mirror), fill apkUrl in the draft, then copy it to updates/update.json and publish that change on main.'
+Write-Host "Manifest: $trackedManifestFile"
+Write-Host 'Next: commit updates/ + app/build.gradle.kts, release on main, push main + tag to both origin (GitHub) and gitee, attach dist APK to GitHub Release.'

@@ -3,7 +3,10 @@
 /local.properties
 /.idea/
 /.kotlin/
-/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/event-release/
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml

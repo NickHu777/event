@@ -1,10 +1,7 @@
 {
-  "versionCode": 5,
-  "versionName": "0.4",
-  "apkUrl": "https://github.com/NickHu777/event/releases/download/v0.4/event-0.4.apk",
-  "sha256": "37f6782d194dcc46df78d72f1f57676c23e5470f7575f80332ea12ed210a685b",
-  "changelog": "新增更新推送：进入应用自动检查新版本并弹窗；支持 Gitee 国内镜像清单与安装包下载。",
-  "apkMirrors": [
-    "https://gitee.com/doggy-original-licensing/event/raw/main/updates/event-0.4.apk"
-  ]
+    "versionCode":  5,
+    "versionName":  "0.4",
+    "apkUrl":  "https://gitee.com/doggy-original-licensing/event/raw/main/updates/event-0.4.apk",
+    "sha256":  "270f8471c5b77f39b8255980aed9fb8063ddd2fd49f6cee7229abbe1c913152b",
+    "changelog":  "更新推送支持 Gitee 国内更新源；新增发版与分支约定 skill。"
 }

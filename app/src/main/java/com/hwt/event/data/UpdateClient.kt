@@ -11,10 +11,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import java.util.concurrent.Callable
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.ExecutorCompletionService
-import java.util.concurrent.Executors
 
 data class UpdateInfo(
     val versionCode: Long,
@@ -22,63 +18,23 @@ data class UpdateInfo(
     val apkUrl: String,
     val sha256: String,
     val changelog: String,
-    /** Optional domestic direct-download mirrors, tried before the GitHub URL. */
+    /** Optional extra HTTPS mirrors tried after apkUrl. */
     val apkMirrors: List<String> = emptyList()
 )
 
 /**
- * GitHub-hosted update feed. The repository must stay public so the app can fetch it without login.
- * The feed and APK must use HTTPS. APK bytes are checked against the SHA-256 in the feed before install.
+ * Gitee-hosted update feed (the app's only update source). GitHub is used for source code,
+ * tags and GitHub Release downloads for international users, but the app never fetches
+ * updates from it. The feed and APK must use HTTPS; APK bytes are checked against the
+ * SHA-256 in the feed before install.
  */
 object UpdateClient {
-    const val MANIFEST_URL = "https://raw.githubusercontent.com/NickHu777/event/main/updates/update.json"
-    /**
-     * Optional domestic mirror of update.json (for example a Gitee raw URL such as
-     * `https://gitee.com/your-name/event/raw/main/update.json`). Leave blank to skip.
-     */
-    const val MANIFEST_MIRROR_URL =
+    const val MANIFEST_URL =
         "https://gitee.com/doggy-original-licensing/event/raw/main/updates/update.json"
-    private const val JSDELIVR_MANIFEST_URL =
-        "https://cdn.jsdelivr.net/gh/NickHu777/event@main/updates/update.json"
-    private val GITHUB_PROXIES = listOf("https://ghfast.top/", "https://gh-proxy.com/")
     private const val MAX_APK_BYTES = 150L * 1024L * 1024L
 
-    private fun manifestUrls(): List<String> = buildList {
-        add(MANIFEST_URL)
-        if (MANIFEST_MIRROR_URL.isNotBlank()) add(MANIFEST_MIRROR_URL)
-        add(JSDELIVR_MANIFEST_URL)
-        GITHUB_PROXIES.forEach { proxy -> add(proxy + MANIFEST_URL) }
-    }.distinct()
-
     fun fetchUpdateInfo(): UpdateInfo {
-        val urls = manifestUrls()
-        val executor = Executors.newFixedThreadPool(urls.size) { runnable ->
-            Thread(runnable, "update-manifest").apply { isDaemon = true }
-        }
-        try {
-            val completion = ExecutorCompletionService<UpdateInfo>(executor)
-            urls.forEach { url ->
-                completion.submit(Callable { fetchUpdateInfoFrom(url) })
-            }
-            var lastError: Exception? = null
-            var remaining = urls.size
-            while (remaining > 0) {
-                try {
-                    return completion.take().get()
-                } catch (error: ExecutionException) {
-                    lastError = error.cause as? Exception
-                        ?: IOException(error.message ?: "检查更新失败")
-                } catch (error: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    throw IOException("检查更新已取消", error)
-                } finally {
-                    remaining--
-                }
-            }
-            throw lastError ?: IOException("没有可用的更新清单地址")
-        } finally {
-            executor.shutdownNow()
-        }
+        return fetchUpdateInfoFrom(MANIFEST_URL)
     }
 
     private fun fetchUpdateInfoFrom(manifestUrl: String): UpdateInfo {
@@ -149,18 +105,10 @@ object UpdateClient {
     }
 
     private fun apkDownloadUrls(update: UpdateInfo): List<String> {
-        val explicit = buildList {
+        return buildList {
             addAll(update.apkMirrors)
             add(update.apkUrl)
         }.filter { it.startsWith("https://") }.distinct()
-        val proxyFallbacks = explicit
-            .filter { url ->
-                url.startsWith("https://github.com/") ||
-                    url.startsWith("https://raw.githubusercontent.com/") ||
-                    url.startsWith("https://objects.githubusercontent.com/")
-            }
-            .flatMap { url -> GITHUB_PROXIES.map { proxy -> proxy + url } }
-        return (explicit + proxyFallbacks).distinct()
     }
 
     private fun downloadFromUrl(url: String, update: UpdateInfo, apkFile: File): File {
