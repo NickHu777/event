@@ -13,8 +13,8 @@ android {
         applicationId = "com.hwt.event"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.3"
+        versionCode = 5
+        versionName = "0.4"
 
     }
 

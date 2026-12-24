@@ -36,7 +36,8 @@ object UpdateClient {
      * Optional domestic mirror of update.json (for example a Gitee raw URL such as
      * `https://gitee.com/your-name/event/raw/main/update.json`). Leave blank to skip.
      */
-    const val MANIFEST_MIRROR_URL = ""
+    const val MANIFEST_MIRROR_URL =
+        "https://gitee.com/doggy-original-licensing/event/raw/main/updates/update.json"
     private const val JSDELIVR_MANIFEST_URL =
         "https://cdn.jsdelivr.net/gh/NickHu777/event@main/updates/update.json"
     private val GITHUB_PROXIES = listOf("https://ghfast.top/", "https://gh-proxy.com/")

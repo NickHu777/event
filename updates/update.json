@@ -1,7 +1,10 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
-  "apkUrl": "https://github.com/NickHu777/event/releases/download/v1.2/event-1.2.apk",
-  "sha256": "1248858f0058bd5d26a0ad302f4ec2d09ee076757578df2ed08567ea74a9085a",
-  "changelog": "图标主色调调整为蓝色，优化图标配色和桌面显示。"
+  "versionCode": 5,
+  "versionName": "0.4",
+  "apkUrl": "https://github.com/NickHu777/event/releases/download/v0.4/event-0.4.apk",
+  "sha256": "37f6782d194dcc46df78d72f1f57676c23e5470f7575f80332ea12ed210a685b",
+  "changelog": "新增更新推送：进入应用自动检查新版本并弹窗；支持 Gitee 国内镜像清单与安装包下载。",
+  "apkMirrors": [
+    "https://gitee.com/doggy-original-licensing/event/raw/main/updates/event-0.4.apk"
+  ]
 }

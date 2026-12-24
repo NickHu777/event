@@ -38,6 +38,9 @@ Update push is always on. Event checks the feed on every launch (showing the upd
 
 主体代码和默认更新清单仍然放在 GitHub，同时支持手动把安装包上传到国内可直连的免费位置（例如 Gitee Release / Gitee Raw 文件）：
 
+- 国内镜像仓库：`https://gitee.com/doggy-original-licensing/event`
+- 国内镜像清单：`https://gitee.com/doggy-original-licensing/event/raw/main/updates/update.json`
+
 - 清单支持可选字段 `apkMirrors`（HTTPS 直链数组）。应用下载 APK 时会**先试国内镜像**，全部失败后再回退 `apkUrl`（GitHub Release）和 GitHub 加速代理，且每个来源都必须通过 SHA-256 校验。
 - 打包草稿时可以直接写入镜像地址：
   ```powershell
