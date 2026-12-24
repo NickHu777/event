@@ -1,8 +1,12 @@
 package com.hwt.event.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -84,6 +88,12 @@ internal fun IOSDateTimePickerDialog(
 
     val today = LocalDate.now()
     val currentMonth = today.withDayOfMonth(1)
+    fun showPreviousMonth() {
+        visibleMonth = visibleMonth.minusMonths(1)
+    }
+    fun showNextMonth() {
+        if (visibleMonth < currentMonth) visibleMonth = visibleMonth.plusMonths(1)
+    }
     val parsedHour = hourText.toIntOrNull()?.takeIf { it in 0..23 }
     val parsedMinute = minuteText.toIntOrNull()?.takeIf { it in 0..59 }
     val candidateMillis = if (parsedHour != null && parsedMinute != null) {
@@ -129,8 +139,8 @@ internal fun IOSDateTimePickerDialog(
                     visibleMonth = visibleMonth,
                     currentMonth = currentMonth,
                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                    onPrevious = { visibleMonth = visibleMonth.minusMonths(1) },
-                    onNext = { visibleMonth = visibleMonth.plusMonths(1) },
+                    onPrevious = { showPreviousMonth() },
+                    onNext = { showNextMonth() },
                     onToday = {
                         selectedDate = today
                         visibleMonth = currentMonth
@@ -152,17 +162,26 @@ internal fun IOSDateTimePickerDialog(
                     }
                 }
 
-                AnimatedContent(
-                    targetState = visibleMonth,
-                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) },
-                    label = "picker-month-transition"
-                ) { month ->
-                    PickerCalendarGrid(
-                        month = month,
-                        selectedDate = selectedDate,
-                        today = today,
-                        onSelectDate = { selectedDate = it }
-                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalSwipe(
+                            onSwipeLeft = { showNextMonth() },
+                            onSwipeRight = { showPreviousMonth() }
+                        )
+                ) {
+                    AnimatedContent(
+                        targetState = visibleMonth,
+                        transitionSpec = { monthTransition(initialState, targetState) },
+                        label = "picker-month-transition"
+                    ) { month ->
+                        PickerCalendarGrid(
+                            month = month,
+                            selectedDate = selectedDate,
+                            today = today,
+                            onSelectDate = { selectedDate = it }
+                        )
+                    }
                 }
 
                 Row(
@@ -249,6 +268,12 @@ internal fun BoardDatePickerDialog(
     val currentMonth = today.withDayOfMonth(1)
     var selectedDate by remember(initialDate) { mutableStateOf(initialDate) }
     var visibleMonth by remember(initialDate) { mutableStateOf(initialDate.withDayOfMonth(1)) }
+    fun showPreviousMonth() {
+        visibleMonth = visibleMonth.minusMonths(1)
+    }
+    fun showNextMonth() {
+        if (visibleMonth < currentMonth) visibleMonth = visibleMonth.plusMonths(1)
+    }
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -274,8 +299,8 @@ internal fun BoardDatePickerDialog(
                     visibleMonth = visibleMonth,
                     currentMonth = currentMonth,
                     modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
-                    onPrevious = { visibleMonth = visibleMonth.minusMonths(1) },
-                    onNext = { visibleMonth = visibleMonth.plusMonths(1) },
+                    onPrevious = { showPreviousMonth() },
+                    onNext = { showNextMonth() },
                     onToday = {
                         selectedDate = today
                         visibleMonth = currentMonth
@@ -295,17 +320,26 @@ internal fun BoardDatePickerDialog(
                         )
                     }
                 }
-                AnimatedContent(
-                    targetState = visibleMonth,
-                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) },
-                    label = "filter-month-transition"
-                ) { month ->
-                    PickerCalendarGrid(
-                        month = month,
-                        selectedDate = selectedDate,
-                        today = today,
-                        onSelectDate = { selectedDate = it }
-                    )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalSwipe(
+                            onSwipeLeft = { showNextMonth() },
+                            onSwipeRight = { showPreviousMonth() }
+                        )
+                ) {
+                    AnimatedContent(
+                        targetState = visibleMonth,
+                        transitionSpec = { monthTransition(initialState, targetState) },
+                        label = "filter-month-transition"
+                    ) { month ->
+                        PickerCalendarGrid(
+                            month = month,
+                            selectedDate = selectedDate,
+                            today = today,
+                            onSelectDate = { selectedDate = it }
+                        )
+                    }
                 }
                 Row(
                     modifier = Modifier
@@ -330,6 +364,18 @@ internal fun BoardDatePickerDialog(
             }
         }
     }
+}
+
+/** Direction-aware month swipe transition: forward months slide in from the right. */
+private fun monthTransition(initial: LocalDate, target: LocalDate): ContentTransform {
+    val forward = target > initial
+    val enter = slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { width ->
+        if (forward) width / 3 else -width / 3
+    } + fadeIn(tween(180))
+    val exit = slideOutHorizontally(tween(170, easing = FastOutSlowInEasing)) { width ->
+        if (forward) -width / 3 else width / 3
+    } + fadeOut(tween(120))
+    return enter togetherWith exit
 }
 
 @Composable

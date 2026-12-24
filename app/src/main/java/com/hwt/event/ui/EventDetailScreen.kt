@@ -1,12 +1,18 @@
 package com.hwt.event.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -136,6 +142,7 @@ fun EventDetailScreen(
         HeatmapPeriod.YEAR -> "今年"
     }
     fun movePeriod(direction: Long) {
+        if (direction > 0 && periodStart >= currentPeriodStart) return
         anchorDate = when (heatmapPeriod) {
             HeatmapPeriod.WEEK -> anchorDate.plusWeeks(direction)
             HeatmapPeriod.MONTH -> anchorDate.plusMonths(direction)
@@ -310,13 +317,42 @@ fun EventDetailScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    ContributionHeatmap(
-                        period = heatmapPeriod,
-                        anchorDate = anchorDate,
-                        dayCounts = dayCounts,
-                        selectedDate = selectedDate,
-                        onDayClick = { selectedDate = it }
-                    )
+                    AnimatedContent(
+                        targetState = heatmapPeriod to periodStart,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalSwipe(
+                                onSwipeLeft = { movePeriod(1) },
+                                onSwipeRight = { movePeriod(-1) }
+                            ),
+                        transitionSpec = {
+                            val (fromPeriod, fromStart) = initialState
+                            val (toPeriod, toStart) = targetState
+                            val forward = if (fromPeriod == toPeriod) {
+                                toStart > fromStart
+                            } else {
+                                toPeriod.ordinal > fromPeriod.ordinal
+                            }
+                            val enter = slideInHorizontally(
+                                tween(240, easing = FastOutSlowInEasing)
+                            ) { width -> if (forward) width / 4 else -width / 4 } +
+                                fadeIn(tween(180))
+                            val exit = slideOutHorizontally(
+                                tween(170, easing = FastOutSlowInEasing)
+                            ) { width -> if (forward) -width / 4 else width / 4 } +
+                                fadeOut(tween(120))
+                            (enter togetherWith exit) using SizeTransform(clip = true)
+                        },
+                        label = "heatmap-period-transition"
+                    ) { (period, start) ->
+                        ContributionHeatmap(
+                            period = period,
+                            anchorDate = start,
+                            dayCounts = dayCounts,
+                            selectedDate = selectedDate,
+                            onDayClick = { selectedDate = it }
+                        )
+                    }
                     AnimatedVisibility(
                         visible = selectedDate != null,
                         enter = fadeIn(tween(180)) + expandVertically(tween(180)),

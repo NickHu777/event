@@ -3,22 +3,27 @@ package com.hwt.event.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,11 +48,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,15 +68,25 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hwt.event.ui.theme.BoardUi
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** BoardUI geometry: 20dp cards, 18dp soft panels, 12dp controls, 10dp tabs. */
 internal object BoardShapes {
@@ -94,7 +115,11 @@ internal fun Modifier.pressScale(
     }
 }
 
-/** Slides a metric in from below when its value changes, e.g. after recording or switching filters. */
+/**
+ * Number-flow style metric: every digit rolls vertically into its fixed-width cell
+ * (like barvian/number-flow) so counts change without the number jittering sideways.
+ * Non-numeric values (“今天 00:16”, “—”) keep the simple slide transition.
+ */
 @Composable
 internal fun AnimatedMetric(
     value: String,
@@ -103,6 +128,16 @@ internal fun AnimatedMetric(
     color: Color = MaterialTheme.colorScheme.onSurface,
     fontWeight: FontWeight? = null
 ) {
+    if (value.isNotEmpty() && value.all(Char::isDigit)) {
+        RollingDigits(
+            value = value,
+            modifier = modifier,
+            style = style,
+            color = color,
+            fontWeight = fontWeight
+        )
+        return
+    }
     AnimatedContent(
         targetState = value,
         modifier = modifier,
@@ -119,6 +154,118 @@ internal fun AnimatedMetric(
             color = color,
             fontWeight = fontWeight,
             maxLines = 1
+        )
+    }
+}
+
+/** Mutable holder so the previous number is known without scheduling an extra recomposition. */
+private class PreviousMetric(var value: String)
+
+@Composable
+private fun RollingDigits(
+    value: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.titleMedium,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    fontWeight: FontWeight? = null
+) {
+    val textStyle = if (fontWeight != null) style.copy(fontWeight = fontWeight) else style
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val cellWidth = remember(textStyle, density) {
+        with(density) { measurer.measure("0", textStyle).size.width.toDp() }
+    }
+    val cellHeight = remember(textStyle, density) {
+        with(density) { measurer.measure("0", textStyle).size.height.toDp() }
+    }
+    val previousHolder = remember { PreviousMetric(value) }
+    val previous = previousHolder.value
+    val direction = when {
+        value.length != previous.length -> if (value.length > previous.length) 1 else -1
+        value > previous -> 1
+        value < previous -> -1
+        else -> 1
+    }
+    previousHolder.value = value
+
+    Row(
+        modifier = modifier.clearAndSetSemantics {
+            contentDescription = value
+        },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        value.forEachIndexed { index, digit ->
+            AnimatedContent(
+                targetState = digit,
+                modifier = Modifier
+                    .width(cellWidth)
+                    .height(cellHeight)
+                    .clipToBounds(),
+                transitionSpec = {
+                    val movingUp = direction >= 0
+                    val enter = slideInVertically(
+                        animationSpec = tween(260, easing = FastOutSlowInEasing)
+                    ) { height -> if (movingUp) height else -height } + fadeIn(tween(160))
+                    val exit = slideOutVertically(
+                        animationSpec = tween(180, easing = FastOutSlowInEasing)
+                    ) { height -> if (movingUp) -height else height } + fadeOut(tween(120))
+                    (enter togetherWith exit) using SizeTransform(clip = true)
+                },
+                contentAlignment = Alignment.Center,
+                label = "number-flow-$index"
+            ) { target ->
+                Text(
+                    text = target.toString(),
+                    style = textStyle,
+                    color = color,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Horizontal swipe detection for period paging (calendar months, heatmap periods).
+ * Vertical scrolling is left untouched; one swipe fires at most one callback.
+ */
+@Composable
+internal fun Modifier.horizontalSwipe(
+    enabled: Boolean = true,
+    threshold: Dp = 56.dp,
+    onSwipeLeft: () -> Unit,
+    onSwipeRight: () -> Unit
+): Modifier {
+    val currentLeft by rememberUpdatedState(onSwipeLeft)
+    val currentRight by rememberUpdatedState(onSwipeRight)
+    val thresholdPx = with(LocalDensity.current) { threshold.toPx() }
+    return this.pointerInput(enabled, thresholdPx) {
+        if (!enabled) return@pointerInput
+        var total = 0f
+        var fired = false
+        detectHorizontalDragGestures(
+            onDragStart = {
+                total = 0f
+                fired = false
+            },
+            onHorizontalDrag = { change, dragAmount ->
+                if (fired) return@detectHorizontalDragGestures
+                total += dragAmount
+                if (abs(total) >= thresholdPx) {
+                    fired = true
+                    change.consume()
+                    if (total < 0f) currentLeft() else currentRight()
+                }
+            },
+            onDragEnd = {
+                total = 0f
+                fired = false
+            },
+            onDragCancel = {
+                total = 0f
+                fired = false
+            }
         )
     }
 }
@@ -492,7 +639,11 @@ internal fun StatColumn(
     }
 }
 
-/** Rounded bar chart with gray tracks and teal bars, like BoardUI's steps card. */
+/**
+ * Rounded bar chart with gray tracks and teal bars, like BoardUI's steps card.
+ * Tapping a column shows an anchored value bubble that shifts to stay inside the
+ * chart bounds (the floating-ui placement idea), with the today column highlighted.
+ */
 @Composable
 internal fun WeeklyBarChart(
     values: List<Int>,
@@ -503,61 +654,118 @@ internal fun WeeklyBarChart(
 ) {
     val maxValue = values.maxOrNull() ?: 0
     val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        values.forEachIndexed { index, value ->
-            val fraction = when {
-                maxValue <= 0 || value <= 0 -> 0f
-                else -> (value.toFloat() / maxValue).coerceIn(0.14f, 1f)
-            }
-            val label = labels.getOrNull(index).orEmpty()
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics(mergeDescendants = true) { contentDescription = "$label $value 次" },
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
+    val density = LocalDensity.current
+    val plotHeight = 96.dp
+    val columnGap = 6.dp
+    var selectedIndex by remember { mutableStateOf<Int?>(null) }
+    var tooltipSize by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex != null) {
+            delay(3500)
+            selectedIndex = null
+        }
+    }
+    fun fractionOf(value: Int): Float = when {
+        maxValue <= 0 || value <= 0 -> 0f
+        else -> (value.toFloat() / maxValue).coerceIn(0.14f, 1f)
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val count = values.size.coerceAtLeast(1)
+        val gapPx = with(density) { columnGap.toPx() }
+        val totalWidthPx = with(density) { maxWidth.toPx() }
+        val columnWidthPx = (totalWidthPx - gapPx * (count - 1)) / count
+        val plotHeightPx = with(density) { plotHeight.toPx() }
+        val tooltipGapPx = with(density) { 8.dp.toPx() }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(columnGap)
+        ) {
+            values.forEachIndexed { index, value ->
+                val fraction = fractionOf(value)
+                val label = labels.getOrNull(index).orEmpty()
+                val isSelected = selectedIndex == index
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(96.dp),
-                    contentAlignment = Alignment.BottomCenter
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(role = Role.Button) {
+                            selectedIndex = if (selectedIndex == index) null else index
+                        }
+                        .semantics(mergeDescendants = true) { contentDescription = "$label $value 次" },
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
-                        Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(trackColor)
-                    )
-                    if (fraction > 0f) {
-                        val animated by animateFloatAsState(
-                            targetValue = fraction,
-                            animationSpec = tween(420),
-                            label = "bar-height"
-                        )
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(plotHeight),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
                         Box(
                             Modifier
-                                .fillMaxWidth()
-                                .fillMaxHeight(animated)
+                                .fillMaxSize()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(barColor)
+                                .background(trackColor)
                         )
+                        if (fraction > 0f) {
+                            val animated by animateFloatAsState(
+                                targetValue = fraction,
+                                animationSpec = tween(420),
+                                label = "bar-height"
+                            )
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight(animated)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(barColor)
+                            )
+                        }
                     }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = when {
+                            isSelected -> MaterialTheme.colorScheme.primary
+                            index == highlightIndex -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        fontWeight = if (isSelected || index == highlightIndex) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1
+                    )
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (index == highlightIndex) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    fontWeight = if (index == highlightIndex) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1
-                )
+            }
+        }
+
+        selectedIndex?.let { index ->
+            if (index in values.indices) {
+                val value = values[index]
+                val label = labels.getOrNull(index).orEmpty()
+                val centerX = index * (columnWidthPx + gapPx) + columnWidthPx / 2f
+                val barTop = plotHeightPx * (1f - fractionOf(value))
+                val maxX = (totalWidthPx - tooltipSize.width).coerceAtLeast(0f)
+                val x = (centerX - tooltipSize.width / 2f).coerceIn(0f, maxX)
+                val y = (barTop - tooltipSize.height - tooltipGapPx).coerceAtLeast(0f)
+                Surface(
+                    modifier = Modifier
+                        .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                        .onSizeChanged { tooltipSize = it }
+                        .semantics { contentDescription = "$label · $value 次" },
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                    shadowElevation = 4.dp
+                ) {
+                    Text(
+                        text = "$label · $value 次",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
