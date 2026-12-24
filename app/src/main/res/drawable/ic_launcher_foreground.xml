@@ -1,35 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M54,20a35,35 0 1,0 0,70a35,35 0 1,0 0,-70">
-        <aapt:attr name="android:fillColor">
-            <gradient android:centerX="54" android:centerY="54" android:gradientRadius="35" android:type="radial">
-                <item android:color="#1B5B90C8" android:offset="0" />
-                <item android:color="#005B90C8" android:offset="1" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <path
-        android:fillColor="#F8FCF9"
-        android:pathData="M34,28h40a8,8 0 0 1 8,8v39a8,8 0 0 1 -8,8h-40a8,8 0 0 1 -8,-8v-39a8,8 0 0 1 8,-8z"
-        android:strokeColor="#587DA8"
-        android:strokeWidth="2.8" />
-    <path android:fillColor="#00000000" android:pathData="M41,24v10 M67,24v10" android:strokeColor="#587DA8" android:strokeLineCap="round" android:strokeWidth="4.2" />
-    <path android:fillColor="#00000000" android:pathData="M29,44h50" android:strokeColor="#A9C5E3" android:strokeLineCap="round" android:strokeWidth="2.5" />
-    <path android:fillColor="#D8E7F5" android:pathData="M37,49h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#B5CDE7" android:pathData="M48,49h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#8FB4DD" android:pathData="M59,49h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#6594C5" android:pathData="M70,49h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#E5EFF8" android:pathData="M37,60h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#C6D9ED" android:pathData="M48,60h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#86AEDA" android:pathData="M59,60h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#A5C3E3" android:pathData="M70,60h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#D4E3F2" android:pathData="M37,71h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#B5CDE7" android:pathData="M48,71h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#5E8FC4" android:pathData="M59,71h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#9EBCE0" android:pathData="M70,71h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
+    <!-- Tally: four white strokes standing in for counted occurrences -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M34.2,33a4.1,4.1 0 0 1 4.1,4.1v33.8a4.1,4.1 0 0 1 -8.2,0v-33.8a4.1,4.1 0 0 1 4.1,-4.1z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M47.4,33a4.1,4.1 0 0 1 4.1,4.1v33.8a4.1,4.1 0 0 1 -8.2,0v-33.8a4.1,4.1 0 0 1 4.1,-4.1z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M60.6,33a4.1,4.1 0 0 1 4.1,4.1v33.8a4.1,4.1 0 0 1 -8.2,0v-33.8a4.1,4.1 0 0 1 4.1,-4.1z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M73.8,33a4.1,4.1 0 0 1 4.1,4.1v33.8a4.1,4.1 0 0 1 -8.2,0v-33.8a4.1,4.1 0 0 1 4.1,-4.1z" />
+    <!-- Teal diagonal slash in the chart accent colour -->
+    <path android:fillColor="#00000000" android:pathData="M30,70.5L78,38" android:strokeColor="#FF12D6C4" android:strokeWidth="7.8" android:strokeLineCap="round" />
 </vector>

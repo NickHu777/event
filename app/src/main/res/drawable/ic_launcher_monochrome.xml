@@ -4,23 +4,9 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Themed icon: bars and slash as one even-odd tally mask -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M34,28h40a8,8 0 0 1 8,8v39a8,8 0 0 1 -8,8h-40a8,8 0 0 1 -8,-8v-39a8,8 0 0 1 8,-8z"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M41,24v10 M67,24v10" android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeWidth="5" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M29,44h50" android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeWidth="3" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M37,49h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M48,49h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M59,49h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M70,49h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M37,60h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M48,60h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M59,60h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M70,60h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M37,71h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M48,71h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M59,71h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M70,71h5a2,2 0 0 1 2,2v5a2,2 0 0 1 -2,2h-5a2,2 0 0 1 -2,-2v-5a2,2 0 0 1 2,-2z" />
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M34.2,33a4.1,4.1 0 0 1 4.1,4.1v33.8a4.1,4.1 0 0 1 -8.2,0v-33.8a4.1,4.1 0 0 1 4.1,-4.1z M47.4,33a4.1,4.1 0 0 1 4.1,4.1v33.8a4.1,4.1 0 0 1 -8.2,0v-33.8a4.1,4.1 0 0 1 4.1,-4.1z M60.6,33a4.1,4.1 0 0 1 4.1,4.1v33.8a4.1,4.1 0 0 1 -8.2,0v-33.8a4.1,4.1 0 0 1 4.1,-4.1z M73.8,33a4.1,4.1 0 0 1 4.1,4.1v33.8a4.1,4.1 0 0 1 -8.2,0v-33.8a4.1,4.1 0 0 1 4.1,-4.1z M35.19,71.73L77.19,43.23A3.9,3.9 0 0 1 72.81,36.77L30.81,65.27A3.9,3.9 0 0 1 35.19,71.73z" />
 </vector>
