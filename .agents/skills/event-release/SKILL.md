@@ -46,7 +46,8 @@ description: 发布 Event 安卓应用并同步 GitHub 与 Gitee。用于用户�
 
 - 版本号采用 `0.x` 语义：例如 `0.3` → 下一版 `0.4`。用户没指定时默认升下一个小版本。
 - `versionCode` 必须单调递增（`0.3` = 4，`0.4` = 5，依此类推），由 `package-update.ps1` 自动 +1；禁止手工回退或复用。
-- APK 使用本机 Android debug 签名（`%USERPROFILE%\.android\debug.keystore`）。必须保留同一签名密钥；换电脑/重装系统前先备份，否则用户无法覆盖安装。
+- APK 固定使用仓库内本地文件 `signing/event-debug.keystore`（已被 `.gitignore` 忽略，storePassword `android`，keyAlias `androiddebugkey`，证书 SHA-256 `0C:59:80:27:04:5A:36:01:18:0F:51:5D:9E:3D:56:FB:E4:82:64:97:E9:C5:BB:F3:67:05:05:1D:CE:78:A4:FD`）。`app/build.gradle.kts` 的 debug 与 release 都已指向它。
+- **禁止重新生成或替换签名密钥**（不要让 Android Studio/AGP 自动生成新的 debug keystore）；换电脑、重装系统或清理工作区前必须备份 `signing/event-debug.keystore`。旧版 v1.x 曾用已丢失的旧 debug 密钥，v0.4 起统一使用上述稳定密钥；旧版用户需要先导出备份 → 卸载旧版 → 安装 v0.4 → 导入备份。
 - 构建需要 JDK：
   ```powershell
   $env:JAVA_HOME = "D:\1HWT\SoftWare\Android Studio\jbr"

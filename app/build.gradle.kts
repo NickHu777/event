@@ -18,8 +18,22 @@ android {
 
     }
 
+    signingConfigs {
+        create("stable") {
+            // Project-local copy of the signing key. Never regenerate or replace this file.
+            storeFile = rootProject.file("signing/event-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("stable")
+        }
         release {
+            signingConfig = signingConfigs.getByName("stable")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

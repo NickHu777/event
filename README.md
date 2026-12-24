@@ -33,6 +33,12 @@ It downloads the APK from the manifest's `apkUrl` (Gitee Release attachment; opt
 
 GitHub Releases are still required for international users and archive history, but the app does not use GitHub for updates. Keep the signing key backed up and unchanged so Android can install updates over the current app. `.keystore` and `.jks` files are ignored by Git. Event data remains on the phone and is not uploaded.
 
+## Signing
+
+Both debug and release builds are signed with the project-local keystore `signing/event-debug.keystore` (ignored by Git; store password `android`, key alias `androiddebugkey`). Certificate SHA-256: `0C:59:80:27:04:5A:36:01:18:0F:51:5D:9E:3D:56:FB:E4:82:64:97:E9:C5:BB:F3:67:05:05:1D:CE:78:A4:FD`.
+
+Back up `signing/event-debug.keystore` together with the release notes. Never let Android Studio regenerate the debug keystore and never replace this file: an APK with a different signature can only be installed after uninstalling the old app. Releases before v0.4 were signed with an older, lost debug key from October; users on v1.x must export a backup in the old app, uninstall it, install v0.4, then import the backup once. From v0.4 onward the stable key above is used.
+
 ## Update push
 
 Update push is always on. Event checks the feed on every launch (showing the update dialog immediately when a newer `versionCode` is found) and schedules a background check every 12 hours. When `updates/update.json` advertises a newer version, the app also posts a notification under the “更新推送” channel; tapping it opens the same update dialog. Android 13+ asks for notification permission on first launch.
