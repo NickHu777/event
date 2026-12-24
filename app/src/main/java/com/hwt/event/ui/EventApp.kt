@@ -9,8 +9,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +22,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,11 +32,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -56,7 +61,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -94,15 +101,22 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hwt.event.BuildConfig
@@ -129,6 +143,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun EventApp(
@@ -456,6 +471,13 @@ fun EventApp(
                         onCreateEvent = { showCreateEvent = true },
                         onOpenEvent = { selectedEventId = it.id },
                         onRecordOne = { recordOne(it.id) },
+                        onTogglePin = { event ->
+                            store.setPinned(event.id, !event.isPinned)
+                            refresh()
+                            showMessage(if (event.isPinned) "已取消置顶“${event.name}”" else "已置顶“${event.name}”")
+                        },
+                        onRenameEvent = { editEvent = it },
+                        onDeleteEvent = { deleteEvent = it },
                         onSettings = { showSettings = true }
                     )
                 }
@@ -648,11 +670,25 @@ private fun HomeScreen(
     onCreateEvent: () -> Unit,
     onOpenEvent: (EventItem) -> Unit,
     onRecordOne: (EventItem) -> Unit,
+    onTogglePin: (EventItem) -> Unit,
+    onRenameEvent: (EventItem) -> Unit,
+    onDeleteEvent: (EventItem) -> Unit,
     onSettings: () -> Unit
 ) {
     val pinnedEvents = remember(events) { events.filter(EventItem::isPinned) }
     val regularEvents = remember(events) { events.filterNot(EventItem::isPinned) }
     val totalRecords = remember(events) { events.sumOf { it.totalCount } }
+    // Only one row's swipe actions can be revealed at a time. +1 = actions on the left
+    // (card swiped right), -1 = actions on the right (card swiped left).
+    var openEventId by remember { mutableStateOf<String?>(null) }
+    var openSide by remember { mutableIntStateOf(0) }
+    fun closeOpenRow() {
+        openEventId = null
+        openSide = 0
+    }
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) closeOpenRow()
+    }
     val today = LocalDate.now()
     val lastSevenDays = remember(today) { (6 downTo 0).map { offset -> today.minusDays(offset.toLong()) } }
     val weekCounts = remember(lastSevenDays, dayCounts) { lastSevenDays.map { dayCounts[it.toString()] ?: 0 } }
@@ -829,11 +865,38 @@ private fun HomeScreen(
                             )
                         }
                         items(pinnedEvents, key = { it.id }) { event ->
-                            EventRow(
+                            SwipeableEventRow(
                                 event = event,
                                 modifier = Modifier.animateItem(),
-                                onOpen = { onOpenEvent(event) },
-                                onRecordOne = { onRecordOne(event) }
+                                openSide = if (openEventId == event.id) openSide else 0,
+                                onOpenSideChange = { side ->
+                                    if (side == 0) {
+                                        if (openEventId == event.id) closeOpenRow()
+                                    } else {
+                                        openEventId = event.id
+                                        openSide = side
+                                    }
+                                },
+                                onOpen = {
+                                    closeOpenRow()
+                                    onOpenEvent(event)
+                                },
+                                onRecordOne = {
+                                    closeOpenRow()
+                                    onRecordOne(event)
+                                },
+                                onTogglePin = {
+                                    closeOpenRow()
+                                    onTogglePin(event)
+                                },
+                                onRename = {
+                                    closeOpenRow()
+                                    onRenameEvent(event)
+                                },
+                                onDelete = {
+                                    closeOpenRow()
+                                    onDeleteEvent(event)
+                                }
                             )
                         }
                     }
@@ -841,6 +904,7 @@ private fun HomeScreen(
                         item(key = "events-header") {
                             BoardSectionHeader(
                                 title = if (pinnedEvents.isEmpty()) "全部事件" else "事件",
+                                subtitle = "左右滑动卡片可置顶、改名或删除",
                                 modifier = Modifier
                                     .animateItem()
                                     .padding(top = 12.dp),
@@ -854,11 +918,38 @@ private fun HomeScreen(
                             )
                         }
                         items(regularEvents, key = { it.id }) { event ->
-                            EventRow(
+                            SwipeableEventRow(
                                 event = event,
                                 modifier = Modifier.animateItem(),
-                                onOpen = { onOpenEvent(event) },
-                                onRecordOne = { onRecordOne(event) }
+                                openSide = if (openEventId == event.id) openSide else 0,
+                                onOpenSideChange = { side ->
+                                    if (side == 0) {
+                                        if (openEventId == event.id) closeOpenRow()
+                                    } else {
+                                        openEventId = event.id
+                                        openSide = side
+                                    }
+                                },
+                                onOpen = {
+                                    closeOpenRow()
+                                    onOpenEvent(event)
+                                },
+                                onRecordOne = {
+                                    closeOpenRow()
+                                    onRecordOne(event)
+                                },
+                                onTogglePin = {
+                                    closeOpenRow()
+                                    onTogglePin(event)
+                                },
+                                onRename = {
+                                    closeOpenRow()
+                                    onRenameEvent(event)
+                                },
+                                onDelete = {
+                                    closeOpenRow()
+                                    onDeleteEvent(event)
+                                }
                             )
                         }
                     }
@@ -964,6 +1055,202 @@ private fun EmptyEventsPanel(onCreateEvent: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun SwipeableEventRow(
+    event: EventItem,
+    openSide: Int,
+    onOpenSideChange: (Int) -> Unit,
+    onOpen: () -> Unit,
+    onRecordOne: () -> Unit,
+    onTogglePin: () -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val actionWidth = 64.dp
+    val revealPx = with(density) { (actionWidth * 3).toPx() }
+    val offset = remember { Animatable(0f) }
+    val settleAnimation = remember { spring<Float>(dampingRatio = 0.82f, stiffness = 640f) }
+    // +1 reveals the action strip on the left (card dragged right); -1 on the right.
+    LaunchedEffect(openSide, revealPx) {
+        val target = when {
+            openSide > 0 -> revealPx
+            openSide < 0 -> -revealPx
+            else -> 0f
+        }
+        offset.animateTo(target, settleAnimation)
+    }
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(BoardShapes.Card)
+    ) {
+        val current = offset.value
+        if (current > 0.5f) {
+            Row(
+                modifier = Modifier.matchParentSize(),
+                horizontalArrangement = Arrangement.Start
+            ) {
+                SwipeActionButton(
+                    icon = Icons.Default.Star,
+                    label = if (event.isPinned) "取消置顶" else "置顶",
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                    width = actionWidth,
+                    onClick = onTogglePin
+                )
+                SwipeActionButton(
+                    icon = Icons.Default.Edit,
+                    label = "修改名称",
+                    containerColor = scheme.secondaryContainer,
+                    contentColor = scheme.onSecondaryContainer,
+                    width = actionWidth,
+                    onClick = onRename
+                )
+                SwipeActionButton(
+                    icon = Icons.Default.Delete,
+                    label = "删除",
+                    containerColor = scheme.error,
+                    contentColor = scheme.onError,
+                    width = actionWidth,
+                    onClick = onDelete
+                )
+            }
+        } else if (current < -0.5f) {
+            Row(
+                modifier = Modifier.matchParentSize(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                SwipeActionButton(
+                    icon = Icons.Default.Delete,
+                    label = "删除",
+                    containerColor = scheme.error,
+                    contentColor = scheme.onError,
+                    width = actionWidth,
+                    onClick = onDelete
+                )
+                SwipeActionButton(
+                    icon = Icons.Default.Edit,
+                    label = "修改名称",
+                    containerColor = scheme.secondaryContainer,
+                    contentColor = scheme.onSecondaryContainer,
+                    width = actionWidth,
+                    onClick = onRename
+                )
+                SwipeActionButton(
+                    icon = Icons.Default.Star,
+                    label = if (event.isPinned) "取消置顶" else "置顶",
+                    containerColor = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                    width = actionWidth,
+                    onClick = onTogglePin
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .pointerInput(revealPx) {
+                    fun sideFor(position: Float): Int = when {
+                        position > revealPx * 0.3f -> 1
+                        position < -revealPx * 0.3f -> -1
+                        else -> 0
+                    }
+                    fun settle(side: Int) {
+                        if (side != 0) {
+                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        }
+                        scope.launch {
+                            offset.animateTo(
+                                targetValue = if (side > 0) revealPx else if (side < 0) -revealPx else 0f,
+                                animationSpec = settleAnimation
+                            )
+                        }
+                        onOpenSideChange(side)
+                    }
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            val next = (offset.value + dragAmount).coerceIn(-revealPx, revealPx)
+                            scope.launch { offset.snapTo(next) }
+                        },
+                        onDragEnd = { settle(sideFor(offset.value)) },
+                        onDragCancel = { settle(sideFor(offset.value)) }
+                    )
+                }
+        ) {
+            EventRow(
+                event = event,
+                onOpen = { if (offset.value != 0f) onOpenSideChange(0) else onOpen() },
+                onRecordOne = onRecordOne,
+                modifier = Modifier.semantics {
+                    // Screen-reader alternative to swiping.
+                    customActions = listOf(
+                        CustomAccessibilityAction(if (event.isPinned) "取消置顶" else "置顶") {
+                            onTogglePin()
+                            true
+                        },
+                        CustomAccessibilityAction("修改名称") {
+                            onRename()
+                            true
+                        },
+                        CustomAccessibilityAction("删除事件") {
+                            onDelete()
+                            true
+                        }
+                    )
+                }
+            )
+        }
+    }
+}
+
+/** One revealed action behind an event card during swipe-to-reveal. */
+@Composable
+private fun SwipeActionButton(
+    icon: ImageVector,
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+    width: Dp,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .width(width)
+            .fillMaxHeight()
+            .background(containerColor)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = label,
+                color = contentColor,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
