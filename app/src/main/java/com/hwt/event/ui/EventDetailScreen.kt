@@ -54,7 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hwt.event.data.EventItem
 import com.hwt.event.data.Occurrence
 import com.hwt.event.ui.theme.BoardUi
@@ -62,9 +61,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 fun EventDetailScreen(
@@ -559,23 +556,16 @@ private fun DetailActionBar(onRecordNow: () -> Unit, onBackfill: () -> Unit) {
 }
 
 /**
- * BoardUI-style summary panel: cumulative total on the left, and on the right a ring
- * showing “有记录天数 / 首次记录至今总天数” (how many days since the first record
- * actually have at least one occurrence), with a plain-language caption underneath.
+ * BoardUI-style summary panel: cumulative total on the left, most recent record on the
+ * right. Day coverage is already visible in the heatmap right below, so no derived
+ * percentage is shown here.
  */
 @Composable
 private fun DetailSummaryPanel(occurrences: List<Occurrence>) {
     val today = LocalDate.now()
-    val recordedDays = remember(occurrences) { occurrences.map { it.localDate }.distinct().size }
     val firstDate = remember(occurrences) {
         occurrences.minOfOrNull { it.localDate }?.let { raw -> runCatching { LocalDate.parse(raw) }.getOrNull() }
     }
-    val spanDays = remember(firstDate, today) {
-        if (firstDate == null) 0 else (ChronoUnit.DAYS.between(firstDate, today).toInt().coerceAtLeast(0)) + 1
-    }
-    val hasHistory = spanDays > 0 && recordedDays > 0
-    val recordedRate = if (spanDays > 0) recordedDays.toFloat() / spanDays else 0f
-    val percent = (recordedRate * 100).roundToInt()
     val monthPrefix = remember(today) { "%04d-%02d".format(today.year, today.monthValue) }
     val monthCount = remember(occurrences, monthPrefix) { occurrences.count { it.localDate.startsWith(monthPrefix) } }
     val firstDateLabel = remember(firstDate, today) {
@@ -587,9 +577,10 @@ private fun DetailSummaryPanel(occurrences: List<Occurrence>) {
             }
         }
     }
-    val ringValue = if (hasHistory) "$recordedDays/$spanDays" else "—"
+    val lastRecord = remember(occurrences) { occurrences.maxByOrNull { it.occurredAt } }
+    val lastLabel = remember(lastRecord) { lastRecordedLabel(lastRecord?.occurredAt) }
 
-    BoardPanel(contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
+    BoardPanel(contentPadding = PaddingValues(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 14.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -635,50 +626,57 @@ private fun DetailSummaryPanel(occurrences: List<Occurrence>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            Spacer(Modifier.width(10.dp))
             Column(
-                modifier = Modifier
-                    .padding(end = 4.dp)
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = if (hasHistory) {
-                            "有记录天数：$spanDays 天中 $recordedDays 天有记录，占 $percent%"
-                        } else {
-                            "有记录天数：暂无记录"
-                        }
-                    },
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "最近一次记录：${if (lastRecord == null) "还没有记录" else lastLabel}"
+                },
+                horizontalAlignment = Alignment.End
             ) {
-                RingGauge(
-                    progress = if (hasHistory) recordedRate else 0f,
-                    size = 78.dp,
-                    strokeWidth = 8.dp,
-                    color = MaterialTheme.colorScheme.primary
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF12D6C4))
+                    )
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = ringValue,
-                        fontSize = if (ringValue.length > 7) 12.sp else 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        text = "最近一次",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    text = "有记录天数",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Spacer(Modifier.height(8.dp))
+                AnimatedMetric(
+                    value = lastLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (lastRecord == null) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = if (hasHistory) {
-                "首次记录至今 $spanDays 天，其中 $recordedDays 天至少记录过一次（$percent%）"
-            } else {
-                "有记录的天数 ÷ 首次记录至今的总天数。开始记录后这里会显示具体数字。"
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    }
+}
+
+private fun lastRecordedLabel(timestamp: Long?): String {
+    if (timestamp == null) return "—"
+    val then = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
+    val today = LocalDate.now()
+    val date = then.toLocalDate()
+    val time = then.format(DateTimeFormatter.ofPattern("HH:mm", Locale.CHINA))
+    return when (date) {
+        today -> "今天 $time"
+        today.minusDays(1) -> "昨天 $time"
+        else -> if (date.year == today.year) {
+            date.format(DateTimeFormatter.ofPattern("M月d日", Locale.CHINA))
+        } else {
+            date.format(DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA))
+        }
     }
 }
 
