@@ -32,7 +32,7 @@ Do not put future APKs in the repository; use Release attachments. Keep the sign
 
 ## Update push
 
-With **Settings → App updates → 更新推送** enabled (the default), Event schedules a background check every 12 hours. When `updates/update.json` advertises a newer `versionCode`, the app posts a notification under the “更新推送” channel; tapping it opens the update dialog. Android 13+ asks for notification permission on first launch, and turning 更新推送 off cancels both the scheduled check and the notification.
+Update push is always on. Event checks the feed on every launch (showing the update dialog immediately when a newer `versionCode` is found) and schedules a background check every 12 hours. When `updates/update.json` advertises a newer version, the app also posts a notification under the “更新推送” channel; tapping it opens the same update dialog. Android 13+ asks for notification permission on first launch.
 
 ## Data migration
 

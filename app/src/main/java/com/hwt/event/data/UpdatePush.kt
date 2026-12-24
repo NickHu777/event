@@ -27,7 +27,6 @@ object UpdatePush {
     private const val NOTIFICATION_ID = 4200
     private const val JOB_ID = 4201
     private const val PREFS_NAME = "event_update_push"
-    private const val KEY_ENABLED = "enabled"
     private const val KEY_LAST_NOTIFIED = "last_notified_version_code"
     private const val KEY_PERMISSION_ASKED = "notification_permission_asked"
     private const val CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
@@ -36,27 +35,13 @@ object UpdatePush {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun isEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_ENABLED, true)
-
-    fun setEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
-        if (enabled) {
-            schedule(context)
-        } else {
-            cancelSchedule(context)
-            cancelNotification(context)
-        }
-    }
-
     fun needsNotificationPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
 
     fun shouldAutoRequestPermission(context: Context): Boolean =
-        isEnabled(context) &&
-            needsNotificationPermission(context) &&
+        needsNotificationPermission(context) &&
             !prefs(context).getBoolean(KEY_PERMISSION_ASKED, false)
 
     fun markPermissionAsked(context: Context) {
@@ -64,7 +49,6 @@ object UpdatePush {
     }
 
     fun schedule(context: Context) {
-        if (!isEnabled(context)) return
         val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
         if (scheduler.getPendingJob(JOB_ID) != null) return
         val job = JobInfo.Builder(
@@ -78,13 +62,8 @@ object UpdatePush {
         runCatching { scheduler.schedule(job) }
     }
 
-    private fun cancelSchedule(context: Context) {
-        context.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
-    }
-
     /** Returns the latest feed info when fetched successfully, regardless of whether we notified. */
     fun checkAndNotify(context: Context): UpdateInfo? {
-        if (!isEnabled(context)) return null
         val update = runCatching { UpdateClient.fetchUpdateInfo() }.getOrNull() ?: return null
         val current = UpdateClient.currentVersionCode(context)
         if (update.versionCode <= current) return update
@@ -134,7 +113,4 @@ object UpdatePush {
         }.getOrDefault(false)
     }
 
-    private fun cancelNotification(context: Context) {
-        context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
-    }
 }

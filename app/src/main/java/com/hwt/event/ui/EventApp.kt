@@ -53,7 +53,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -83,7 +82,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -176,7 +174,6 @@ fun EventApp(
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var isDownloadingUpdate by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf("尚未检查更新") }
-    var updatePushEnabled by remember { mutableStateOf(UpdatePush.isEnabled(context)) }
     // Hoisted so returning from a detail screen restores the exact scroll position.
     val homeListState = rememberLazyListState()
 
@@ -310,42 +307,25 @@ fun EventApp(
     val updatePermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        updatePushEnabled = granted
-        UpdatePush.setEnabled(context, granted)
         if (granted) {
-            UpdatePush.schedule(context)
             scope.launch(Dispatchers.IO) { runCatching { UpdatePush.checkAndNotify(context) } }
         }
     }
 
-    fun setUpdatePushEnabled(enabled: Boolean) {
-        if (enabled && UpdatePush.needsNotificationPermission(context)) {
+    LaunchedEffect(updatePromptSignal) {
+        UpdatePush.schedule(context)
+        if (UpdatePush.shouldAutoRequestPermission(context)) {
             UpdatePush.markPermissionAsked(context)
             updatePermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            updatePushEnabled = enabled
-            UpdatePush.setEnabled(context, enabled)
-            if (enabled) {
-                UpdatePush.schedule(context)
-                scope.launch(Dispatchers.IO) { runCatching { UpdatePush.checkAndNotify(context) } }
-            }
         }
-    }
-
-    LaunchedEffect(Unit) {
-        UpdatePush.schedule(context)
-        if (updatePushEnabled) {
-            if (UpdatePush.shouldAutoRequestPermission(context)) {
-                UpdatePush.markPermissionAsked(context)
-                updatePermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else if (!UpdatePush.needsNotificationPermission(context)) {
-                withContext(Dispatchers.IO) { runCatching { UpdatePush.checkAndNotify(context) } }
-            }
+        val update = withContext(Dispatchers.IO) {
+            runCatching { UpdatePush.checkAndNotify(context) }.getOrNull()
         }
-    }
-
-    LaunchedEffect(updatePromptSignal) {
-        if (updatePromptSignal > 0) checkForUpdates()
+        if (update != null && update.versionCode > UpdateClient.currentVersionCode(context)) {
+            updateCandidate = update
+            downloadedUpdate = null
+            updateStatus = "发现新版本 ${update.versionName}。"
+        }
     }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -462,8 +442,6 @@ fun EventApp(
                         updateStatus = updateStatus,
                         isCheckingUpdate = isCheckingUpdate,
                         isDownloadingUpdate = isDownloadingUpdate,
-                        updatePushEnabled = updatePushEnabled,
-                        onUpdatePushChange = ::setUpdatePushEnabled,
                         onCheckUpdates = ::checkForUpdates
                     )
 
@@ -1243,8 +1221,6 @@ private fun SettingsScreen(
     updateStatus: String,
     isCheckingUpdate: Boolean,
     isDownloadingUpdate: Boolean,
-    updatePushEnabled: Boolean,
-    onUpdatePushChange: (Boolean) -> Unit,
     onCheckUpdates: () -> Unit
 ) {
     LazyColumn(
@@ -1337,50 +1313,21 @@ private fun SettingsScreen(
         item(key = "update") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BoardSectionHeader(title = "应用更新")
-                BoardCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = updatePushEnabled,
-                                role = Role.Switch,
-                                onValueChange = onUpdatePushChange
-                            )
-                            .heightIn(min = 56.dp)
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                BoardCard(contentPadding = PaddingValues(16.dp)) {
+                    if (updateStatus.isNotBlank() && updateStatus != "尚未检查更新") {
                         Text(
-                            text = "更新推送",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
+                            text = updateStatus,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
                         )
-                        Switch(
-                            checked = updatePushEnabled,
-                            onCheckedChange = null
-                        )
+                        Spacer(Modifier.height(12.dp))
                     }
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
+                    BoardPrimaryButton(
+                        text = if (isCheckingUpdate) "正在检查…" else if (isDownloadingUpdate) "正在下载…" else "检查更新",
+                        onClick = onCheckUpdates,
+                        enabled = !isCheckingUpdate && !isDownloadingUpdate,
+                        modifier = Modifier.fillMaxWidth()
                     )
-                    Column(Modifier.padding(16.dp)) {
-                        if (updateStatus.isNotBlank() && updateStatus != "尚未检查更新") {
-                            Text(
-                                text = updateStatus,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Spacer(Modifier.height(12.dp))
-                        }
-                        BoardPrimaryButton(
-                            text = if (isCheckingUpdate) "正在检查…" else if (isDownloadingUpdate) "正在下载…" else "检查更新",
-                            onClick = onCheckUpdates,
-                            enabled = !isCheckingUpdate && !isDownloadingUpdate,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
                 }
             }
         }
