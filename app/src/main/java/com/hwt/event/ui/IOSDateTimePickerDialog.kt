@@ -92,7 +92,6 @@ internal fun IOSDateTimePickerDialog(
         null
     }
     val isFutureTime = candidateMillis != null && candidateMillis > System.currentTimeMillis()
-    val selectedDateLabel = remember(selectedDate) { selectedDate.format(PickerDateFormatter) }
 
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -126,33 +125,10 @@ internal fun IOSDateTimePickerDialog(
                 )
                 Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
 
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 14.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Column(Modifier.padding(horizontal = 15.dp, vertical = 12.dp)) {
-                        Text(
-                            "发生日期",
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        Text(
-                            selectedDateLabel,
-                            modifier = Modifier.padding(top = 2.dp),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
                 PickerMonthHeader(
                     visibleMonth = visibleMonth,
                     currentMonth = currentMonth,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
                     onPrevious = { visibleMonth = visibleMonth.minusMonths(1) },
                     onNext = { visibleMonth = visibleMonth.plusMonths(1) },
                     onToday = {

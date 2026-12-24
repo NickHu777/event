@@ -411,7 +411,7 @@ fun EventDetailScreen(
                         onEdit = {
                             dateTimePickerRequest = DateTimePickerRequest(
                                 initialMillis = occurrence.occurredAt,
-                                title = "修改发生时间",
+                                title = "修改时间",
                                 onConfirm = { timestamp ->
                                     val newDate = dateOf(timestamp)
                                     selectedDate = newDate
@@ -436,7 +436,7 @@ fun EventDetailScreen(
                             onEdit = {
                                 dateTimePickerRequest = DateTimePickerRequest(
                                     initialMillis = occurrence.occurredAt,
-                                    title = "修改发生时间",
+                                    title = "修改时间",
                                     onConfirm = { timestamp ->
                                         val newDate = dateOf(timestamp)
                                         anchorDate = newDate
@@ -461,7 +461,7 @@ fun EventDetailScreen(
             onBackfill = {
                 dateTimePickerRequest = DateTimePickerRequest(
                     initialMillis = System.currentTimeMillis(),
-                    title = "补记发生时间",
+                    title = "补记",
                     onConfirm = { timestamp ->
                         selectedDate = null
                         anchorDate = dateOf(timestamp)
@@ -534,11 +534,11 @@ private fun DetailActionBar(onRecordNow: () -> Unit, onBackfill: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 BoardSecondaryButton(
-                    text = "补记时间",
+                    text = "补记",
                     onClick = onBackfill,
                     leadingIcon = Icons.Default.DateRange,
                     height = 52.dp,
-                    modifier = Modifier.semantics { contentDescription = "补记发生时间" }
+                    modifier = Modifier.semantics { contentDescription = "补记" }
                 )
                 BoardPrimaryButton(
                     text = "记录一次",
