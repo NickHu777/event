@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.hwt.event.data.EventItem
 import com.hwt.event.data.Occurrence
 import com.hwt.event.ui.theme.BoardUi
@@ -557,21 +558,36 @@ private fun DetailActionBar(onRecordNow: () -> Unit, onBackfill: () -> Unit) {
     }
 }
 
-/** BoardUI-style summary panel: cumulative total on the left, consistency ring on the right. */
+/**
+ * BoardUI-style summary panel: cumulative total on the left, and on the right a ring
+ * showing “有记录天数 / 首次记录至今总天数” (how many days since the first record
+ * actually have at least one occurrence), with a plain-language caption underneath.
+ */
 @Composable
 private fun DetailSummaryPanel(occurrences: List<Occurrence>) {
     val today = LocalDate.now()
-    val activeDays = remember(occurrences) { occurrences.map { it.localDate }.distinct().size }
+    val recordedDays = remember(occurrences) { occurrences.map { it.localDate }.distinct().size }
     val firstDate = remember(occurrences) {
         occurrences.minOfOrNull { it.localDate }?.let { raw -> runCatching { LocalDate.parse(raw) }.getOrNull() }
     }
     val spanDays = remember(firstDate, today) {
         if (firstDate == null) 0 else (ChronoUnit.DAYS.between(firstDate, today).toInt().coerceAtLeast(0)) + 1
     }
-    val hasHistory = spanDays > 0 && activeDays > 0
-    val activeRate = if (spanDays > 0) activeDays.toFloat() / spanDays else 0f
+    val hasHistory = spanDays > 0 && recordedDays > 0
+    val recordedRate = if (spanDays > 0) recordedDays.toFloat() / spanDays else 0f
+    val percent = (recordedRate * 100).roundToInt()
     val monthPrefix = remember(today) { "%04d-%02d".format(today.year, today.monthValue) }
     val monthCount = remember(occurrences, monthPrefix) { occurrences.count { it.localDate.startsWith(monthPrefix) } }
+    val firstDateLabel = remember(firstDate, today) {
+        firstDate?.let { date ->
+            if (date.year == today.year) {
+                date.format(DateTimeFormatter.ofPattern("M月d日", Locale.CHINA))
+            } else {
+                date.format(DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.CHINA))
+            }
+        }
+    }
+    val ringValue = if (hasHistory) "$recordedDays/$spanDays" else "—"
 
     BoardPanel(contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -610,36 +626,59 @@ private fun DetailSummaryPanel(occurrences: List<Occurrence>) {
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (occurrences.isEmpty()) "还没有记录" else "本月 $monthCount 次 · 活跃 $activeDays 天",
+                    text = if (occurrences.isEmpty() || firstDateLabel == null) {
+                        "还没有记录"
+                    } else {
+                        "本月 $monthCount 次 · 首次 $firstDateLabel"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Column(
-                modifier = Modifier.padding(end = 4.dp),
+                modifier = Modifier
+                    .padding(end = 4.dp)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = if (hasHistory) {
+                            "有记录天数：$spanDays 天中 $recordedDays 天有记录，占 $percent%"
+                        } else {
+                            "有记录天数：暂无记录"
+                        }
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 RingGauge(
-                    progress = if (hasHistory) activeRate else 0f,
+                    progress = if (hasHistory) recordedRate else 0f,
                     size = 78.dp,
                     strokeWidth = 8.dp,
                     color = MaterialTheme.colorScheme.primary
                 ) {
                     Text(
-                        text = if (hasHistory) "${(activeRate * 100).roundToInt()}%" else "—",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = ringValue,
+                        fontSize = if (ringValue.length > 7) 12.sp else 14.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
                     )
                 }
                 Spacer(Modifier.height(5.dp))
                 Text(
-                    text = "活跃率",
+                    text = "有记录天数",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = if (hasHistory) {
+                "首次记录至今 $spanDays 天，其中 $recordedDays 天至少记录过一次（$percent%）"
+            } else {
+                "有记录的天数 ÷ 首次记录至今的总天数。开始记录后这里会显示具体数字。"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
