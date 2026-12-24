@@ -364,7 +364,7 @@ fun EventDetailScreen(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = if (selectedDate == null) "${occurrences.size} 条 · 按时间倒序" else "${visibleHistory.size} 条",
+                            text = "${visibleHistory.size} 条",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -394,7 +394,7 @@ fun EventDetailScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp)
                     ) {
                         Text(
-                            text = if (occurrences.isEmpty()) "还没有记录，点下方“记录一次”开始。" else "这一天没有记录。",
+                            text = if (occurrences.isEmpty()) "还没有记录" else "这一天没有记录。",
                             modifier = Modifier.fillMaxWidth(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyMedium,
@@ -487,7 +487,6 @@ fun EventDetailScreen(
     if (showDateFilterPicker) {
         BoardDatePickerDialog(
             title = "选择筛选日期",
-            subtitle = "查看某一天的发生记录",
             initialDate = selectedDate ?: LocalDate.now(),
             onDismissRequest = { showDateFilterPicker = false },
             onConfirm = { picked ->

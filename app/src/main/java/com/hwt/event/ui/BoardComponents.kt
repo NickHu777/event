@@ -327,7 +327,6 @@ internal fun BoardChevronButton(
 internal fun BoardSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
@@ -343,14 +342,6 @@ internal fun BoardSectionHeader(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    modifier = Modifier.padding(top = 1.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
         if (trailing != null) {
             Spacer(Modifier.width(8.dp))

@@ -125,17 +125,11 @@ internal fun IOSDateTimePickerDialog(
                         .background(MaterialTheme.colorScheme.outlineVariant)
                 )
                 Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "选择发生日期和时间",
-                    modifier = Modifier.padding(top = 3.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
 
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 18.dp),
+                        .padding(top = 14.dp),
                     shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
@@ -203,7 +197,6 @@ internal fun IOSDateTimePickerDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("发生时间", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                        Text("24 小时制", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     TimeNumberField(
                         value = hourText,
@@ -272,7 +265,6 @@ internal fun IOSDateTimePickerDialog(
 @Composable
 internal fun BoardDatePickerDialog(
     title: String,
-    subtitle: String,
     initialDate: LocalDate,
     onDismissRequest: () -> Unit,
     onConfirm: (LocalDate) -> Unit
@@ -302,12 +294,6 @@ internal fun BoardDatePickerDialog(
                     .padding(horizontal = 22.dp, vertical = 18.dp)
             ) {
                 Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text(
-                    subtitle,
-                    modifier = Modifier.padding(top = 3.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium
-                )
                 PickerMonthHeader(
                     visibleMonth = visibleMonth,
                     currentMonth = currentMonth,

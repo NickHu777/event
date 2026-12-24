@@ -101,7 +101,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -496,7 +495,7 @@ fun EventApp(
                 store.createEvent(name)
                 refresh()
                 showCreateEvent = false
-                showMessage("已创建“$name”，点 +1 开始记录")
+                showMessage("已创建“$name”")
             }
         )
     }
@@ -679,7 +678,6 @@ private fun HomeScreen(
 ) {
     val pinnedEvents = remember(events) { events.filter(EventItem::isPinned) }
     val regularEvents = remember(events) { events.filterNot(EventItem::isPinned) }
-    val totalRecords = remember(events) { events.sumOf { it.totalCount } }
     // Only one row's swipe actions can be revealed at a time (swipe left to open).
     var openEventId by remember { mutableStateOf<String?>(null) }
     fun closeOpenRow() {
@@ -763,86 +761,80 @@ private fun HomeScreen(
                         EmptyEventsPanel(onCreateEvent = onCreateEvent)
                     }
                 } else {
-                    if (totalRecords == 0) {
-                        item(key = "getting-started") {
-                            GettingStartedPanel(modifier = Modifier.animateItem())
-                        }
-                    } else {
-                        item(key = "overview") {
-                            Column(
-                                modifier = Modifier.animateItem(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                BoardSectionHeader(title = "概览")
-                                BoardPanel(contentPadding = PaddingValues(16.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "近 7 天记录",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        BoardBadge(
-                                            text = weekRangeLabel,
-                                            containerColor = MaterialTheme.colorScheme.surface,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier.padding(top = 6.dp),
-                                        verticalAlignment = Alignment.Bottom
-                                    ) {
-                                        AnimatedMetric(
-                                            value = weekTotal.toString(),
-                                            style = MaterialTheme.typography.displayMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = "次",
-                                            modifier = Modifier.padding(bottom = 5.dp),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Spacer(Modifier.height(14.dp))
-                                    WeeklyBarChart(
-                                        values = weekCounts,
-                                        labels = barLabels,
-                                        highlightIndex = weekCounts.lastIndex
+                    item(key = "overview") {
+                        Column(
+                            modifier = Modifier.animateItem(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            BoardSectionHeader(title = "概览")
+                            BoardPanel(contentPadding = PaddingValues(16.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "近 7 天记录",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    BoardBadge(
+                                        text = weekRangeLabel,
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                BoardPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        StatColumn(
-                                            dotColor = BoardUi.Blue,
-                                            label = "今日",
-                                            value = todayCount.toString(),
-                                            unit = "次",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        StatColumn(
-                                            dotColor = BoardUi.Purple,
-                                            label = "本周",
-                                            value = weekTotal.toString(),
-                                            unit = "次",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        StatColumn(
-                                            dotColor = BoardUi.Green,
-                                            label = "连续",
-                                            value = streak.toString(),
-                                            unit = "天",
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
+                                Row(
+                                    modifier = Modifier.padding(top = 6.dp),
+                                    verticalAlignment = Alignment.Bottom
+                                ) {
+                                    AnimatedMetric(
+                                        value = weekTotal.toString(),
+                                        style = MaterialTheme.typography.displayMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = "次",
+                                        modifier = Modifier.padding(bottom = 5.dp),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(Modifier.height(14.dp))
+                                WeeklyBarChart(
+                                    values = weekCounts,
+                                    labels = barLabels,
+                                    highlightIndex = weekCounts.lastIndex
+                                )
+                            }
+                            BoardPanel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    StatColumn(
+                                        dotColor = BoardUi.Blue,
+                                        label = "今日",
+                                        value = todayCount.toString(),
+                                        unit = "次",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    StatColumn(
+                                        dotColor = BoardUi.Purple,
+                                        label = "本周",
+                                        value = weekTotal.toString(),
+                                        unit = "次",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    StatColumn(
+                                        dotColor = BoardUi.Green,
+                                        label = "连续",
+                                        value = streak.toString(),
+                                        unit = "天",
+                                        modifier = Modifier.weight(1f)
+                                    )
                                 }
                             }
                         }
@@ -900,12 +892,11 @@ private fun HomeScreen(
                     }
                     if (regularEvents.isNotEmpty()) {
                         item(key = "events-header") {
-                            BoardSectionHeader(
-                                title = if (pinnedEvents.isEmpty()) "全部事件" else "事件",
-                                subtitle = "左滑卡片可置顶、改名或删除",
-                                modifier = Modifier
-                                    .animateItem()
-                                    .padding(top = 12.dp),
+                        BoardSectionHeader(
+                            title = if (pinnedEvents.isEmpty()) "全部事件" else "事件",
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(top = 12.dp),
                                 trailing = {
                                     BoardBadge(
                                         text = "${regularEvents.size} 个",
@@ -957,45 +948,6 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun GettingStartedPanel(modifier: Modifier = Modifier) {
-    BoardPanel(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "开始记录",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "点事件右侧的 +1，每次点击记录一次发生；点事件名称查看热力图和记录历史。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun EmptyEventsPanel(onCreateEvent: () -> Unit) {
     Column(
         modifier = Modifier
@@ -1028,13 +980,6 @@ private fun EmptyEventsPanel(onCreateEvent: () -> Unit) {
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
                 )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "创建第一个事件，每次点击只记录一次发生。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
                 Spacer(Modifier.height(18.dp))
                 BoardPrimaryButton(
                     text = "新建事件",
@@ -1046,12 +991,6 @@ private fun EmptyEventsPanel(onCreateEvent: () -> Unit) {
                 )
             }
         }
-        Text(
-            text = "所有记录只保存在这台设备上",
-            modifier = Modifier.padding(top = 14.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -1418,7 +1357,7 @@ private fun SettingsScreen(
         }
         item(key = "appearance") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BoardSectionHeader(title = "外观", subtitle = "主题色与显示模式")
+                BoardSectionHeader(title = "外观")
                 BoardCard(contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1433,28 +1372,8 @@ private fun SettingsScreen(
                             )
                         }
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(selectedPalette.previewColor)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "主题色 · ${selectedPalette.label}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                     HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 14.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                     Column(Modifier.padding(horizontal = 8.dp)) {
@@ -1476,14 +1395,10 @@ private fun SettingsScreen(
         }
         item(key = "data") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BoardSectionHeader(
-                    title = "数据与迁移",
-                    subtitle = "$eventCount 个事件 · $occurrenceCount 条记录保存在本机"
-                )
+                BoardSectionHeader(title = "数据与迁移")
                 BoardCard {
                     SettingsActionRow(
                         title = "导出备份",
-                        subtitle = "保存所有事件和发生记录",
                         action = "导出",
                         onClick = onExport
                     )
@@ -1493,7 +1408,6 @@ private fun SettingsScreen(
                     )
                     SettingsActionRow(
                         title = "导入备份",
-                        subtitle = "从备份恢复并合并到本机数据",
                         action = "导入",
                         onClick = onImport
                     )
@@ -1502,14 +1416,16 @@ private fun SettingsScreen(
         }
         item(key = "update") {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                BoardSectionHeader(title = "应用更新", subtitle = updateStatus)
+                BoardSectionHeader(title = "应用更新")
                 BoardCard(contentPadding = PaddingValues(16.dp)) {
-                    Text(
-                        text = "更新包会先校验完整性，再交给 Android 系统安装。",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Spacer(Modifier.height(12.dp))
+                    if (updateStatus.isNotBlank() && updateStatus != "尚未检查更新") {
+                        Text(
+                            text = updateStatus,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
                     BoardPrimaryButton(
                         text = if (isCheckingUpdate) "正在检查…" else if (isDownloadingUpdate) "正在下载…" else "检查更新",
                         onClick = onCheckUpdates,
@@ -1570,19 +1486,17 @@ private fun PaletteSwatch(palette: EventPalette, selected: Boolean, onClick: () 
 }
 
 @Composable
-private fun SettingsActionRow(title: String, subtitle: String, action: String, onClick: () -> Unit) {
+private fun SettingsActionRow(title: String, action: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .heightIn(min = 64.dp)
+            .heightIn(min = 56.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(1.dp))
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.width(10.dp))
         Text(action, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
@@ -1654,11 +1568,6 @@ private fun EventNameSheet(
                 },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (cleanName.isNotEmpty()) onSave(cleanName) })
-            )
-            Text(
-                "每次点击只记录一条发生记录。",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
             )
             BoardPrimaryButton(
                 text = confirmLabel,
