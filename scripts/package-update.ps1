@@ -16,7 +16,7 @@ $distributionDirectory = Join-Path $repositoryRoot 'dist'
 $manifestDraftFile = Join-Path $distributionDirectory 'update.json'
 $updatesDirectory = Join-Path $repositoryRoot 'updates'
 $trackedManifestFile = Join-Path $updatesDirectory 'update.json'
-$giteeUpdatesRawBase = 'https://gitee.com/doggy-original-licensing/event/raw/main/updates'
+$giteeReleasesBase = 'https://gitee.com/doggy-original-licensing/event/releases/download'
 
 $originalGradle = [System.IO.File]::ReadAllText($gradleFile)
 $versionCodePattern = '(?m)^([ \t]*versionCode[ \t]*=[ \t]*)(\d+)([ \t]*\r?)$'
@@ -84,14 +84,12 @@ New-Item -ItemType Directory -Path $distributionDirectory -Force | Out-Null
 New-Item -ItemType Directory -Path $updatesDirectory -Force | Out-Null
 $apkFile = Join-Path $distributionDirectory "event-$VersionName.apk"
 Copy-Item -LiteralPath $buildFile -Destination $apkFile -Force
-$updatesApkFile = Join-Path $updatesDirectory "event-$VersionName.apk"
-Copy-Item -LiteralPath $apkFile -Destination $updatesApkFile -Force
 $sha256 = (Get-FileHash -LiteralPath $apkFile -Algorithm SHA256).Hash.ToLowerInvariant()
 
 $manifest = [ordered]@{
     versionCode = $nextVersionCode
     versionName = $VersionName
-    apkUrl = "$giteeUpdatesRawBase/event-$VersionName.apk"
+    apkUrl = "$giteeReleasesBase/v$VersionName/event-$VersionName.apk"
     sha256 = $sha256
     changelog = $Changelog
 }
@@ -101,8 +99,8 @@ $manifestJson = $manifest | ConvertTo-Json -Depth 4
 
 Write-Host ''
 Write-Host "Built APK: $apkFile"
-Write-Host "Update APK: $updatesApkFile"
 Write-Host "Version: $VersionName (versionCode $nextVersionCode)"
 Write-Host "SHA-256: $sha256"
 Write-Host "Manifest: $trackedManifestFile"
-Write-Host 'Next: commit updates/ + app/build.gradle.kts, release on main, push main + tag to both origin (GitHub) and gitee, attach dist APK to GitHub Release.'
+Write-Host 'Next: commit build.gradle.kts + updates/update.json, release on main, push main + tag to origin and gitee.'
+Write-Host 'Upload dist APK as the asset event-<version>.apk on BOTH GitHub Release v<version> and Gitee Release v<version>.'
