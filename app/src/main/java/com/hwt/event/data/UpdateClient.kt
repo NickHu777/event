@@ -7,16 +7,23 @@ import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
 
 data class UpdateInfo(
     val versionCode: Long,
     val versionName: String,
     val apkUrl: String,
     val sha256: String,
-    val changelog: String
+    val changelog: String,
+    /** Optional domestic direct-download mirrors, tried before the GitHub URL. */
+    val apkMirrors: List<String> = emptyList()
 )
 
 /**
@@ -25,13 +32,59 @@ data class UpdateInfo(
  */
 object UpdateClient {
     const val MANIFEST_URL = "https://raw.githubusercontent.com/NickHu777/event/main/updates/update.json"
+    /**
+     * Optional domestic mirror of update.json (for example a Gitee raw URL such as
+     * `https://gitee.com/your-name/event/raw/main/update.json`). Leave blank to skip.
+     */
+    const val MANIFEST_MIRROR_URL = ""
+    private const val JSDELIVR_MANIFEST_URL =
+        "https://cdn.jsdelivr.net/gh/NickHu777/event@main/updates/update.json"
+    private val GITHUB_PROXIES = listOf("https://ghfast.top/", "https://gh-proxy.com/")
     private const val MAX_APK_BYTES = 150L * 1024L * 1024L
 
+    private fun manifestUrls(): List<String> = buildList {
+        add(MANIFEST_URL)
+        if (MANIFEST_MIRROR_URL.isNotBlank()) add(MANIFEST_MIRROR_URL)
+        add(JSDELIVR_MANIFEST_URL)
+        GITHUB_PROXIES.forEach { proxy -> add(proxy + MANIFEST_URL) }
+    }.distinct()
+
     fun fetchUpdateInfo(): UpdateInfo {
-        require(MANIFEST_URL.startsWith("https://")) { "GitHub 更新清单地址尚未配置" }
-        val connection = (URL(MANIFEST_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 20_000
+        val urls = manifestUrls()
+        val executor = Executors.newFixedThreadPool(urls.size) { runnable ->
+            Thread(runnable, "update-manifest").apply { isDaemon = true }
+        }
+        try {
+            val completion = ExecutorCompletionService<UpdateInfo>(executor)
+            urls.forEach { url ->
+                completion.submit(Callable { fetchUpdateInfoFrom(url) })
+            }
+            var lastError: Exception? = null
+            var remaining = urls.size
+            while (remaining > 0) {
+                try {
+                    return completion.take().get()
+                } catch (error: ExecutionException) {
+                    lastError = error.cause as? Exception
+                        ?: IOException(error.message ?: "检查更新失败")
+                } catch (error: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw IOException("检查更新已取消", error)
+                } finally {
+                    remaining--
+                }
+            }
+            throw lastError ?: IOException("没有可用的更新清单地址")
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    private fun fetchUpdateInfoFrom(manifestUrl: String): UpdateInfo {
+        require(manifestUrl.startsWith("https://")) { "更新清单地址必须使用 HTTPS" }
+        val connection = (URL(manifestUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 6_000
+            readTimeout = 10_000
             requestMethod = "GET"
             setRequestProperty("Accept", "application/json")
             instanceFollowRedirects = true
@@ -48,12 +101,22 @@ object UpdateClient {
             require(versionCode > 0 && versionName.isNotBlank()) { "更新清单中的版本信息无效" }
             require(URL(apkUrl).protocol == "https") { "APK 下载链接必须使用 HTTPS" }
             require(sha256.matches(Regex("[0-9a-f]{64}"))) { "更新清单中的 SHA-256 无效" }
+            val mirrorArray = json.optJSONArray("apkMirrors")
+            val apkMirrors = buildList {
+                if (mirrorArray != null) {
+                    for (index in 0 until mirrorArray.length()) {
+                        val mirror = mirrorArray.optString(index).trim()
+                        if (mirror.startsWith("https://")) add(mirror)
+                    }
+                }
+            }.distinct()
             return UpdateInfo(
                 versionCode = versionCode,
                 versionName = versionName,
                 apkUrl = apkUrl,
                 sha256 = sha256,
-                changelog = json.optString("changelog").trim()
+                changelog = json.optString("changelog").trim(),
+                apkMirrors = apkMirrors
             )
         } finally {
             connection.disconnect()
@@ -71,14 +134,43 @@ object UpdateClient {
     }
 
     fun downloadAndVerify(context: Context, update: UpdateInfo): File {
-        val connection = (URL(update.apkUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
+        val updateDirectory = File(context.cacheDir, "updates").apply { mkdirs() }
+        val apkFile = File(updateDirectory, "event-${update.versionCode}.apk")
+        var lastError: Exception? = null
+        for (url in apkDownloadUrls(update)) {
+            try {
+                return downloadFromUrl(url, update, apkFile)
+            } catch (error: Exception) {
+                lastError = error
+            }
+        }
+        throw IOException("所有下载源均失败：${lastError?.message ?: "请稍后重试"}")
+    }
+
+    private fun apkDownloadUrls(update: UpdateInfo): List<String> {
+        val explicit = buildList {
+            addAll(update.apkMirrors)
+            add(update.apkUrl)
+        }.filter { it.startsWith("https://") }.distinct()
+        val proxyFallbacks = explicit
+            .filter { url ->
+                url.startsWith("https://github.com/") ||
+                    url.startsWith("https://raw.githubusercontent.com/") ||
+                    url.startsWith("https://objects.githubusercontent.com/")
+            }
+            .flatMap { url -> GITHUB_PROXIES.map { proxy -> proxy + url } }
+        return (explicit + proxyFallbacks).distinct()
+    }
+
+    private fun downloadFromUrl(url: String, update: UpdateInfo, apkFile: File): File {
+        require(url.startsWith("https://")) { "APK 下载链接必须使用 HTTPS" }
+        apkFile.delete()
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8_000
+            readTimeout = 20_000
             requestMethod = "GET"
             instanceFollowRedirects = true
         }
-        val updateDirectory = File(context.cacheDir, "updates").apply { mkdirs() }
-        val apkFile = File(updateDirectory, "event-${update.versionCode}.apk")
         try {
             connection.connect()
             check(connection.responseCode in 200..299) { "APK 下载失败：HTTP ${connection.responseCode}" }
