@@ -250,7 +250,7 @@ class EventStore(context: Context) : SQLiteOpenHelper(
     /** Merges a backup by stable IDs so importing the same file twice does not duplicate records. */
     fun importBackup(json: String): Pair<Int, Int> {
         val root = JSONObject(json)
-        require(root.optString("format") == "event-backup") { "这不是 event 的备份文件" }
+        require(root.optString("format") == "event-backup") { "这不是 Event 的备份文件" }
         require(root.optInt("formatVersion", 0) in 1..BACKUP_VERSION) { "备份格式版本不受支持" }
         val eventArray = root.optJSONArray("events") ?: JSONArray()
         val occurrenceArray = root.optJSONArray("occurrences") ?: JSONArray()

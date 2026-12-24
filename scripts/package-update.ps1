@@ -53,7 +53,7 @@ if ($updatedGradle -ne $originalGradle) {
 }
 
 if ([string]::IsNullOrWhiteSpace($Changelog)) {
-    $Changelog = "event $VersionName"
+    $Changelog = "Event $VersionName"
 }
 
 try {

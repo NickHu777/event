@@ -1,4 +1,4 @@
-# event
+# Event
 
 A personal Android event counter. Each tap records one timestamped occurrence. Events and occurrence history are stored locally in SQLite; a JSON backup can be exported and imported to move data between devices.
 
@@ -29,6 +29,10 @@ When publishing an update:
 5. On the phone, open **Settings → App updates → Check for updates**.
 
 Do not put future APKs in the repository; use Release attachments. Keep the signing key backed up and unchanged so Android can install updates over the current app. `.keystore` and `.jks` files are ignored by Git. Event data remains on the phone and is not uploaded.
+
+## Update push
+
+With **Settings → App updates → 更新推送** enabled (the default), Event schedules a background check every 12 hours. When `updates/update.json` advertises a newer `versionCode`, the app posts a notification under the “更新推送” channel; tapping it opens the update dialog. Android 13+ asks for notification permission on first launch, and turning 更新推送 off cancels both the scheduled check and the notification.
 
 ## Data migration
 
